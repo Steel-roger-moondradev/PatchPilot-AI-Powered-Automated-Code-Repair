@@ -1,4 +1,3 @@
-
 # Python virtual environments
 .venv/
 .venv-wsl/
@@ -29,6 +28,7 @@ htmlcov/
 data/repositories/
 data/workspaces/
 data/indexes/
+data/huggingface/
 data/*.db
 backend/data/
 
