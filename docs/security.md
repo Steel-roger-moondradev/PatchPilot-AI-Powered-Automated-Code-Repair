@@ -15,7 +15,8 @@ workflow policy.
 - Validation does not write to the source repository.
 - Sandbox execution uses a disposable copy, a fixed `python -m pytest -q`
   command, no network, bounded resources, no shell, no credentials, and no
-  Docker socket.
+  host Docker socket. Compose uses a dedicated nested Docker daemon reachable
+  only on the private service network.
 - Workflow requests have bounded issue URLs and request bodies, persisted
   idempotency keys, explicit status transitions, and bounded pagination.
 - Human approval requires the exact current patch hash. Pull requests use a
@@ -27,8 +28,10 @@ workflow policy.
 ## Limitations
 
 Docker is defense in depth, not proof that arbitrary code is perfectly safe.
-The host Docker daemon remains a privileged infrastructure dependency and
-should be isolated from public API deployments. GitHub write tests are mocked
-in this repository; live credentials and repository permissions are not
-verified. SQLite is intended for the local MVP, not high-concurrency
-multi-instance deployment.
+The nested Docker daemon runs privileged and remains a significant
+infrastructure boundary; deploy it only on a dedicated trusted VM and do not
+treat it as a hardened multi-tenant sandbox. GitHub write tests are mocked in
+this repository; live credentials and repository permissions are not
+verified. PostgreSQL is the configured persistence backend; multi-instance
+deployment still requires shared repository/workspace execution design and
+additional operational validation.

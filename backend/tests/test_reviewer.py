@@ -6,7 +6,7 @@ from app.agents.reviewer import reviewer_node
 from app.agents.issue_workflow import initial_state
 from app.schemas.analysis import IssueAnalysis
 from app.schemas.github import IssueData
-from app.schemas.patch import DiffResult
+from app.schemas.patch import DiffResult, PatchValidationResult
 from app.schemas.review import ReviewerResult
 from app.schemas.sandbox import SandboxResult
 from app.schemas.workflow import WorkflowStatus
@@ -39,6 +39,7 @@ def review_state(status=WorkflowStatus.PATCH_READY, sandbox_status="passed"):
                 confidence=0.9,
                 needs_clarification=False,
             ),
+            "validation": PatchValidationResult(valid=True, patch_hash="hash"),
             "diff": DiffResult(
                 patch_hash="hash",
                 diff_text="diff",
@@ -64,8 +65,10 @@ def review_state(status=WorkflowStatus.PATCH_READY, sandbox_status="passed"):
 class FakeLLM:
     def __init__(self, payload):
         self.payload = payload
+        self.kwargs = None
 
     async def complete(self, **kwargs):
+        self.kwargs = kwargs
         return LLMResponse(text=self.payload, usage={})
 
 
@@ -85,7 +88,7 @@ async def test_passing_sandbox_can_be_approved() -> None:
     )
 
     assert result["review"] == ReviewerResult.model_validate_json(payload("approved"))
-    assert result["status"] == WorkflowStatus.PATCH_READY
+    assert result["status"] == WorkflowStatus.APPROVED
 
 
 @pytest.mark.asyncio
@@ -128,3 +131,47 @@ async def test_human_review_and_rejection_are_terminal_statuses() -> None:
 
     assert human["status"] == WorkflowStatus.NEEDS_HUMAN_REVIEW
     assert rejected["status"] == WorkflowStatus.REJECTED
+
+
+@pytest.mark.asyncio
+async def test_needs_changes_returns_to_patch_ready() -> None:
+    result = await reviewer_node(
+        review_state(),
+        FakeLLM(payload("needs_changes")),
+    )
+
+    assert result["status"] == WorkflowStatus.PATCH_READY
+    assert result["review"].verdict == "needs_changes"
+
+
+@pytest.mark.asyncio
+async def test_invalid_legacy_reviewer_output_fails_closed() -> None:
+    legacy = '{"verdict":"approved","concerns":"none","notes":[]}'
+
+    result = await reviewer_node(review_state(), FakeLLM(legacy))
+
+    assert result["status"] == WorkflowStatus.FAILED
+    assert "review" not in result
+
+
+@pytest.mark.asyncio
+async def test_reviewer_receives_validation_and_previous_review_history():
+    llm = FakeLLM(payload("needs_human_review"))
+    state = review_state()
+    state["review_history"] = [
+        {"attempt": 1, "verdict": "needs_changes", "summary": "first attempt"}
+    ]
+    await reviewer_node(state, llm)
+    prompt = llm.kwargs["user_prompt"]
+    assert "deterministic_validation" in prompt
+    assert "previous_review_history" in prompt
+    assert "first attempt" in prompt
+
+
+@pytest.mark.asyncio
+async def test_reviewer_fails_closed_when_validation_and_diff_hashes_differ():
+    state = review_state()
+    state["validation"] = PatchValidationResult(valid=True, patch_hash="different")
+    result = await reviewer_node(state, FakeLLM(payload("approved")))
+    assert result["status"] == WorkflowStatus.FAILED
+    assert "patch_hash_mismatch" in result["errors"][0]

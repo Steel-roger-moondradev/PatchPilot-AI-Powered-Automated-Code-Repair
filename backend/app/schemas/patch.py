@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class FileChange(BaseModel):
@@ -12,9 +12,16 @@ class FileChange(BaseModel):
 
     path: str
     operation: Literal["create", "modify"]
-    rationale: str
+    rationale: str = Field(min_length=1, max_length=2000)
     original_content: str | None
-    updated_content: str
+    updated_content: str = Field(min_length=1)
+
+    @field_validator("path", "rationale")
+    @classmethod
+    def require_non_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("value must not be blank")
+        return value
 
 
 class PatchProposal(BaseModel):
@@ -22,11 +29,46 @@ class PatchProposal(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    summary: str
-    assumptions: list[str]
-    risks: list[str]
-    tests_to_add: list[str]
-    changes: list[FileChange] = Field(min_length=1)
+    summary: str = Field(min_length=1, max_length=4000)
+    assumptions: list[str] = Field(default_factory=list, max_length=30)
+    risks: list[str] = Field(default_factory=list, max_length=30)
+
+    # Human-readable descriptions of additional tests.
+    tests_to_add: list[str] = Field(default_factory=list, max_length=50)
+
+    # Executable pytest source, run only in the disposable sandbox.
+    generated_tests: list[str] = Field(default_factory=list, max_length=20)
+
+    changes: list[FileChange] = Field(min_length=1, max_length=50)
+
+
+class ValidationIssue(BaseModel):
+    """Machine-readable deterministic validation failure."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    code: Literal[
+        "INVALID_PATH",
+        "PATH_TRAVERSAL",
+        "SYMLINK_NOT_ALLOWED",
+        "OUTSIDE_REPOSITORY",
+        "PROTECTED_PATH",
+        "DUPLICATE_PATH",
+        "INVALID_OPERATION",
+        "SOURCE_MISMATCH",
+        "TARGET_MISSING",
+        "TARGET_EXISTS",
+        "INVALID_ENCODING",
+        "FILE_TOO_LARGE",
+        "PATCH_TOO_LARGE",
+        "TOO_MANY_FILES",
+        "PYTHON_SYNTAX_ERROR",
+        "HASH_MISMATCH",
+        "REPOSITORY_INVALID",
+        "IO_ERROR",
+    ]
+    message: str
+    path: str | None = None
 
 
 class PatchValidationResult(BaseModel):
@@ -35,9 +77,10 @@ class PatchValidationResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     valid: bool
-    errors: list[str]
-    validated_paths: list[str]
-    patch_hash: str | None
+    errors: list[str] = Field(default_factory=list)
+    issues: list[ValidationIssue] = Field(default_factory=list)
+    validated_paths: list[str] = Field(default_factory=list)
+    patch_hash: str | None = None
 
 
 class DiffResult(BaseModel):

@@ -52,7 +52,9 @@ def parse_issue_url(url: str) -> IssueReference:
         or not GITHUB_IDENTIFIER.fullmatch(repo)
         or not issue_number_text.isdecimal()
     ):
-        raise ValueError("issue URL must contain an owner, repository, and positive issue number")
+        raise ValueError(
+            "issue URL must contain an owner, repository, and positive issue number"
+        )
 
     issue_number = int(issue_number_text)
     if issue_number <= 0:
@@ -165,35 +167,54 @@ class GitHubClient:
             issue.comments = [
                 comment["body"] or ""
                 for comment in comments[:MAX_ISSUE_COMMENTS]
-                if isinstance(comment, dict) and isinstance(comment.get("body"), (str, type(None)))
+                if isinstance(comment, dict)
+                and isinstance(comment.get("body"), (str, type(None)))
             ]
 
         return issue
 
     @staticmethod
     def _validate_identifiers(owner: str, repo: str) -> None:
-        if not GITHUB_IDENTIFIER.fullmatch(owner) or not GITHUB_IDENTIFIER.fullmatch(repo):
+        if not GITHUB_IDENTIFIER.fullmatch(owner) or not GITHUB_IDENTIFIER.fullmatch(
+            repo
+        ):
             raise ValueError("owner and repository names contain invalid characters")
 
     async def _request(self, path: str, **kwargs: Any) -> Any:
         try:
             response = await self._http_client.get(path, **kwargs)
         except httpx.TimeoutException as exc:
-            raise GitHubServiceError("upstream_timeout", "GitHub request timed out") from exc
+            raise GitHubServiceError(
+                "upstream_timeout", "GitHub request timed out"
+            ) from exc
         except httpx.HTTPError as exc:
-            raise GitHubServiceError("upstream_unavailable", "GitHub request failed") from exc
+            raise GitHubServiceError(
+                "upstream_unavailable", "GitHub request failed"
+            ) from exc
 
         if response.status_code == 404:
             raise GitHubServiceError("not_found", "GitHub resource was not found", 404)
         if response.status_code in (401, 403):
-            category = "rate_limited" if response.headers.get("X-RateLimit-Remaining") == "0" else "forbidden"
-            raise GitHubServiceError(category, "GitHub access was denied or rate limited", response.status_code)
+            category = (
+                "rate_limited"
+                if response.headers.get("X-RateLimit-Remaining") == "0"
+                else "forbidden"
+            )
+            raise GitHubServiceError(
+                category,
+                "GitHub access was denied or rate limited",
+                response.status_code,
+            )
         if response.status_code == 429:
             raise GitHubServiceError("rate_limited", "GitHub rate limit exceeded", 429)
         if response.status_code >= 500:
-            raise GitHubServiceError("upstream_server_error", "GitHub service failed", response.status_code)
+            raise GitHubServiceError(
+                "upstream_server_error", "GitHub service failed", response.status_code
+            )
         if response.status_code >= 400:
-            raise GitHubServiceError("upstream_error", "GitHub rejected the request", response.status_code)
+            raise GitHubServiceError(
+                "upstream_error", "GitHub rejected the request", response.status_code
+            )
 
         try:
             return response.json()

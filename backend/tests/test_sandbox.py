@@ -2,17 +2,32 @@
 
 import subprocess
 
+import pytest
+
 from app.config import Settings
 from app.schemas.patch import FileChange, PatchProposal
 from app.services.sandbox import MAX_OUTPUT_CHARS, SandboxService
 
 
-def proposal(original: str = "value = 1\n", updated: str = "value = 2\n") -> PatchProposal:
+@pytest.fixture(autouse=True)
+def configure_sandbox_host_workspace_root(tmp_path, monkeypatch):
+    """Configure a temporary host path for offline tests using FakeRunner.
+
+    This does not change production sandbox configuration or execute Docker.
+    """
+    monkeypatch.setenv("SANDBOX_HOST_WORKSPACE_ROOT", str(tmp_path))
+    
+def proposal(
+    original: str = "value = 1\n",
+    updated: str = "value = 2\n",
+    generated_tests: list[str] | None = None,
+) -> PatchProposal:
     return PatchProposal(
         summary="change value",
         assumptions=[],
         risks=[],
         tests_to_add=[],
+        generated_tests=generated_tests or [],
         changes=[
             FileChange(
                 path="main.py",
@@ -66,9 +81,19 @@ def test_passed_run_uses_fixed_restricted_command_and_cleans_workspace(tmp_path)
     assert source.joinpath("main.py").read_text(encoding="utf-8") == "value = 1\n"
     assert "--network" in runner.arguments
     assert runner.arguments[runner.arguments.index("--network") + 1] == "none"
+    mount = runner.arguments[runner.arguments.index("--mount") + 1]
+
+    assert mount.startswith("type=bind,source=")
+    assert mount.endswith(",target=/workspace,readonly")
+    assert "--user" in runner.arguments
+    assert runner.arguments[runner.arguments.index("--user") + 1] == "10001:10001"
+    assert "--cap-drop" in runner.arguments
+    assert runner.arguments[runner.arguments.index("--cap-drop") + 1] == "ALL"
+    assert "no-new-privileges:true" in runner.arguments
+    assert "--memory-swap" in runner.arguments
     assert "docker.sock" not in " ".join(runner.arguments)
     assert "GROQ_API_KEY" not in " ".join(runner.arguments)
-    assert runner.arguments[-3:] == ["-m", "pytest", "-q"]
+    assert runner.arguments[-5:] == ["-m", "pytest", "-q", "-p", "no:cacheprovider"]
 
 
 def test_failed_run_preserves_exit_code_and_output(tmp_path):
@@ -79,6 +104,7 @@ def test_failed_run_preserves_exit_code_and_output(tmp_path):
     assert result.exit_code == 1
     assert result.error == "sandbox tests failed"
     assert result.test_summary == "2 failed"
+    assert result.execution_duration_ms >= 0
 
 
 def test_timeout_is_explicit_and_cleanup_runs(tmp_path):
@@ -129,3 +155,143 @@ def test_workspace_paths_are_contained(tmp_path):
 
     with pytest.raises(ValueError):
         sandbox.build_docker_arguments(outside)
+
+
+def test_docker_container_exit_codes_are_infrastructure_errors(tmp_path):
+    runner = FakeRunner(
+        subprocess.CompletedProcess([], 125, "", "Cannot connect to the Docker daemon")
+    )
+    result = service(tmp_path, runner).execute(repository(tmp_path), proposal())
+
+    assert result.status == "infrastructure_error"
+    assert result.exit_code == 125
+    assert list((tmp_path / "workspaces").iterdir()) == []
+
+
+def test_unexpected_runner_error_still_cleans_workspace(tmp_path):
+    runner = FakeRunner(error=RuntimeError("unexpected runner error"))
+    result = service(tmp_path, runner).execute(repository(tmp_path), proposal())
+
+    assert result.status == "infrastructure_error"
+    assert "RuntimeError" in result.error
+    assert list((tmp_path / "workspaces").iterdir()) == []
+
+
+def test_workspace_copy_excludes_environment_files_and_credentials(tmp_path):
+    source = repository(tmp_path)
+    (source / ".env").write_text("SECRET=value", encoding="utf-8")
+    (source / ".env.production").write_text("SECRET=value", encoding="utf-8")
+    (source / ".git-credentials").write_text("token", encoding="utf-8")
+    (source / "test_data.py").write_text("value = 1", encoding="utf-8")
+    sandbox = service(tmp_path, FakeRunner())
+    workspace = sandbox._create_workspace()
+    try:
+        sandbox._copy_repository(source, workspace)
+        assert not (workspace / ".env").exists()
+        assert not (workspace / ".env.production").exists()
+        assert not (workspace / ".git-credentials").exists()
+        assert (workspace / "test_data.py").exists()
+    finally:
+        import shutil
+
+        shutil.rmtree(workspace)
+
+
+def test_docker_timeout_force_removes_named_container(monkeypatch):
+    from app.services.sandbox import SubprocessDockerRunner
+
+    calls = []
+
+    import io
+
+    class FakeProcess:
+        def __init__(self, *args, **kwargs):
+            self.stdout = io.BytesIO(b"partial stdout")
+            self.stderr = io.BytesIO(b"partial stderr")
+            self.wait_calls = 0
+
+        def wait(self, timeout=None):
+            self.wait_calls += 1
+            if self.wait_calls == 1:
+                raise subprocess.TimeoutExpired(["docker", "run"], timeout)
+            return 0
+
+        def kill(self):
+            calls.append(["kill"])
+
+    def fake_popen(*args, **kwargs):
+        return FakeProcess()
+
+    def fake_run(args, **kwargs):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    args = ["run", "--name", "patchpilot-sandbox-test", "--rm"]
+    import pytest
+
+    with pytest.raises(subprocess.TimeoutExpired) as timeout_error:
+        SubprocessDockerRunner().run(args, timeout=1)
+
+    assert timeout_error.value.output == b"partial stdout"
+    assert timeout_error.value.stderr == b"partial stderr"
+    assert ["docker", "rm", "--force", "patchpilot-sandbox-test"] in calls
+
+
+def test_generated_tests_are_staged_and_reported(tmp_path):
+    runner = FakeRunner(subprocess.CompletedProcess([], 0, "2 passed\n", ""))
+    sandbox = service(tmp_path, runner)
+    source = repository(tmp_path)
+    generated = "def test_generated_behavior():\n    assert 2 + 2 == 4\n"
+
+    result = sandbox.execute(
+        source,
+        proposal(generated_tests=[generated]),
+    )
+
+    assert result.status == "passed"
+    assert result.generated_test_count == 1
+    assert result.generated_tests_executed is True
+    assert any(
+        arg.startswith("--ignore=patchpilot_generated_tests_")
+        for arg in runner.arguments
+    )
+    assert any("/test_generated_0.py" in arg for arg in runner.arguments)
+    assert list((tmp_path / "workspaces").iterdir()) == []
+
+
+def test_generated_test_syntax_error_is_rejected_before_docker(tmp_path):
+    runner = FakeRunner(subprocess.CompletedProcess([], 0, "", ""))
+    result = service(tmp_path, runner).execute(
+        repository(tmp_path),
+        proposal(generated_tests=["def test_invalid(:\n    pass\n"]),
+    )
+
+    assert result.status == "rejected"
+    assert "generated test validation failed" in result.error
+    assert "invalid Python syntax" in result.error
+    assert runner.arguments is None
+    assert list((tmp_path / "workspaces").iterdir()) == []
+
+
+def test_generated_test_size_limit_is_rejected(tmp_path):
+    runner = FakeRunner(subprocess.CompletedProcess([], 0, "", ""))
+    result = service(tmp_path, runner).execute(
+        repository(tmp_path),
+        proposal(generated_tests=["x" * 10_001]),
+    )
+
+    assert result.status == "rejected"
+    assert "size limit" in result.error
+    assert runner.arguments is None
+
+
+def test_empty_generated_tests_keep_existing_behavior(tmp_path):
+    runner = FakeRunner(subprocess.CompletedProcess([], 0, "1 passed\n", ""))
+    result = service(tmp_path, runner).execute(repository(tmp_path), proposal())
+
+    assert result.status == "passed"
+    assert result.generated_test_count == 0
+    assert result.generated_tests_executed is False
+    assert runner.arguments[-5:] == ["-m", "pytest", "-q", "-p", "no:cacheprovider"]

@@ -1,8 +1,29 @@
+
 fastapi==0.115.6
 uvicorn==0.34.0
 pydantic-settings==2.7.1
 httpx==0.28.1
+
+# Background workers
+celery[redis]==5.5.3
+redis==5.2.1
+packaging==25.0
+
+# Workflow orchestration
 langgraph==0.2.60
 groq==0.15.0
+
+# Database
 sqlalchemy==2.0.46
 alembic==1.14.1
+psycopg[binary]==3.2.6
+
+# Testing
+pytest-asyncio
+
+# Phase 4: Hybrid retrieval
+torch==2.7.1; python_version < "3.14"
+torch==2.10.0; python_version >= "3.14"
+sentence-transformers==6.3.0
+chromadb==1.5.9
+rank-bm25==0.2.2

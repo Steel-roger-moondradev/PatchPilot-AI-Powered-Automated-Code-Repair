@@ -28,7 +28,13 @@ class WorkflowStatus(StrEnum):
 
 _ALLOWED_TRANSITIONS: dict[WorkflowStatus, frozenset[WorkflowStatus]] = {
     WorkflowStatus.QUEUED: frozenset({WorkflowStatus.RUNNING, WorkflowStatus.FAILED}),
-    WorkflowStatus.RUNNING: frozenset({WorkflowStatus.PATCH_READY, WorkflowStatus.FAILED}),
+    WorkflowStatus.RUNNING: frozenset(
+        {
+            WorkflowStatus.PATCH_READY,
+            WorkflowStatus.NEEDS_HUMAN_REVIEW,
+            WorkflowStatus.FAILED,
+        }
+    ),
     WorkflowStatus.PATCH_READY: frozenset(
         {
             WorkflowStatus.TESTING,
@@ -38,16 +44,24 @@ _ALLOWED_TRANSITIONS: dict[WorkflowStatus, frozenset[WorkflowStatus]] = {
             WorkflowStatus.APPROVED,
         }
     ),
-    WorkflowStatus.TESTING: frozenset({WorkflowStatus.PATCH_READY, WorkflowStatus.FAILED}),
-    WorkflowStatus.NEEDS_HUMAN_REVIEW: frozenset({WorkflowStatus.APPROVED, WorkflowStatus.REJECTED}),
-    WorkflowStatus.APPROVED: frozenset({WorkflowStatus.PR_CREATED}),
+    WorkflowStatus.TESTING: frozenset(
+        {WorkflowStatus.PATCH_READY, WorkflowStatus.FAILED}
+    ),
+    WorkflowStatus.NEEDS_HUMAN_REVIEW: frozenset(
+        {WorkflowStatus.APPROVED, WorkflowStatus.REJECTED}
+    ),
+    WorkflowStatus.APPROVED: frozenset(
+        {WorkflowStatus.PR_CREATED, WorkflowStatus.REJECTED}
+    ),
     WorkflowStatus.PR_CREATED: frozenset(),
     WorkflowStatus.FAILED: frozenset(),
     WorkflowStatus.REJECTED: frozenset(),
 }
 
 
-def transition_status(current: WorkflowStatus, target: WorkflowStatus) -> WorkflowStatus:
+def transition_status(
+    current: WorkflowStatus, target: WorkflowStatus
+) -> WorkflowStatus:
     """Return a valid target status or reject the transition."""
 
     if target not in _ALLOWED_TRANSITIONS[current]:
@@ -81,3 +95,4 @@ class WorkflowResponse(BaseModel):
     sandbox_result: SandboxResult | None = None
     review: ReviewerResult | None = None
     errors: list[str] = Field(default_factory=list)
+    celery_task_id: str | None = None

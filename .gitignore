@@ -1,19 +1,51 @@
+
+# Python virtual environments
 .venv/
+.venv-wsl/
+.venv312/
+venv/
+env/
+
+# Python cache and compiled files
 __pycache__/
 *.py[cod]
+*.pyo
+
+# Python testing and coverage
 .pytest_cache/
 .coverage
+.coverage.*
 htmlcov/
+
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+
+# Logs
+*.log
+
+# Runtime data and local repositories
 data/repositories/
 data/workspaces/
 data/indexes/
 data/*.db
-*.log
+backend/data/
+
+# Generated API specification
+openapi-output.json
+
+# Frontend dependencies and build output
 frontend/node_modules/
 frontend/dist/
 frontend/*.tsbuildinfo
 frontend/vite.config.js
 frontend/vite.config.d.ts
+
+# IDE and editor files
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db

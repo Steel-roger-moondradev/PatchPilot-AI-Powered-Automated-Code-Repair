@@ -15,6 +15,7 @@ def log_stage(
     status: str,
     duration_ms: int | None = None,
     error_category: str | None = None,
+    retry_count: int | None = None,
 ) -> None:
     """Emit bounded workflow metadata without payloads, secrets, or source."""
 
@@ -27,4 +28,11 @@ def log_stage(
         fields["duration_ms"] = max(0, duration_ms)
     if error_category is not None:
         fields["error_category"] = error_category
-    logger.info("workflow_stage %s", fields)
+    if retry_count is not None:
+        fields["retry_count"] = max(0, retry_count)
+    # Keep the message compact while exposing fields separately to log handlers.
+    logger.info(
+        "workflow_stage %s",
+        fields,
+        extra={"patchpilot": fields},
+    )

@@ -43,7 +43,9 @@ def get_repository_tree(
 ) -> list[str]:
     """Return bounded Python paths from a repository workspace."""
 
-    return RepositoryService(settings or get_settings()).get_repository_tree(repository_path)
+    return RepositoryService(settings or get_settings()).get_repository_tree(
+        repository_path
+    )
 
 
 def search_repository_code(

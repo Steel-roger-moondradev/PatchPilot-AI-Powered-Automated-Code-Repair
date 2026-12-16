@@ -34,9 +34,10 @@ validation, diffs, sandbox results, reviews, and workflow responses.
 
 ### Orchestration
 
-LangGraph carries a shared `PatchPilotState` through explicit nodes. Status
-transitions are centralized, terminal failures stop the graph, and repair
-attempts are bounded.
+FastAPI creates a durable workflow record and enqueues a Celery task through
+Redis. The worker runs LangGraph with a shared `PatchPilotState` through
+explicit nodes. Status transitions are centralized, terminal failures stop
+the graph, and repair attempts are bounded.
 
 ### Repository safety
 
@@ -59,9 +60,10 @@ running target code on the host.
 
 ### Persistence and audit
 
-SQLite/SQLAlchemy stores workflow runs, bounded artifacts, statuses, patch
-hashes, idempotency keys, and redacted audit events. Repeating an idempotency
-key does not run a second workflow.
+PostgreSQL/SQLAlchemy stores workflow runs, bounded artifacts, statuses, patch
+hashes, idempotency keys, and redacted audit events. Redis transports Celery
+tasks and exposes supplemental task state. Repeating an idempotency key does
+not run a second workflow.
 
 ### Publication
 
@@ -128,15 +130,16 @@ tests -> reviewer -> approval -> PR.
   retrieval, bounded repair loops, and structured failure handling.
 - Executed candidate patches in a network-isolated Docker sandbox and required
   human approval before idempotent GitHub PR publication.
-- Added SQLite audit history, Pydantic contracts, offline test doubles, and a
-  React/Vite mission-control console.
+- Added PostgreSQL audit history, Redis/Celery task dispatch, Pydantic contracts,
+  offline test doubles, and a React/Vite mission-control console.
 
 ### Full-stack version
 
 **PatchPilot — Full-stack AI code repair console**
 
 - Developed a FastAPI backend with typed workflow APIs, GitHub integration,
-  LangGraph orchestration, SQLite persistence, and Docker-based validation.
+  LangGraph orchestration, PostgreSQL persistence, Celery/Redis task dispatch,
+  and Docker-based validation.
 - Built a responsive React/Vite console for issue intake, live workflow stages,
   evidence review, diff inspection, patch-hash approval, and PR creation.
 - Designed secure boundaries for path validation, secret redaction, CORS,

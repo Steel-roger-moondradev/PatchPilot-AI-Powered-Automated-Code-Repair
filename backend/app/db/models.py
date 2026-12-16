@@ -22,6 +22,9 @@ class WorkflowRun(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     patch_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    celery_task_id: Mapped[Optional[str]] = mapped_column(
+        String(64), nullable=True, unique=True
+    )
     idempotency_key: Mapped[Optional[str]] = mapped_column(
         String(128), nullable=True, unique=True
     )
@@ -46,3 +49,15 @@ class AuditEvent(Base):
     event_type: Mapped[str] = mapped_column(String(64), nullable=False)
     metadata_json: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class HumanReviewDecision(Base):
+    """One persisted human decision for the exact workflow patch."""
+
+    __tablename__ = "human_review_decisions"
+
+    workflow_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    decision: Mapped[str] = mapped_column(String(16), nullable=False)
+    patch_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    decided_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

@@ -162,7 +162,9 @@ async def test_invalid_identifiers_are_rejected_before_network() -> None:
         (500, {}, "upstream_server_error"),
     ],
 )
-async def test_upstream_failures_are_categorized(status_code, headers, category) -> None:
+async def test_upstream_failures_are_categorized(
+    status_code, headers, category
+) -> None:
     async with httpx.AsyncClient(
         base_url="https://api.github.com",
         transport=httpx.MockTransport(
@@ -178,15 +180,18 @@ async def test_upstream_failures_are_categorized(status_code, headers, category)
 
 def test_api_routes_return_normalized_data_and_safe_errors(monkeypatch) -> None:
     async def fake_client() -> AsyncIterator[GitHubClient]:
-        yield GitHubClient(settings(), httpx.AsyncClient(
-            base_url="https://api.github.com",
-            transport=httpx.MockTransport(
-                lambda request: httpx.Response(
-                    404,
-                    json={},
-                )
+        yield GitHubClient(
+            settings(),
+            httpx.AsyncClient(
+                base_url="https://api.github.com",
+                transport=httpx.MockTransport(
+                    lambda request: httpx.Response(
+                        404,
+                        json={},
+                    )
+                ),
             ),
-        ))
+        )
 
     app.dependency_overrides[get_github_client] = fake_client
     try:
@@ -209,20 +214,25 @@ def test_token_is_sent_only_as_auth_header_and_not_in_response() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen_headers.update(dict(request.headers))
-        return httpx.Response(200, json={
-            "full_name": "octo/repo",
-            "private": False,
-            "default_branch": "main",
-            "html_url": "https://github.com/octo/repo",
-            "clone_url": "https://github.com/octo/repo.git",
-        })
+        return httpx.Response(
+            200,
+            json={
+                "full_name": "octo/repo",
+                "private": False,
+                "default_branch": "main",
+                "html_url": "https://github.com/octo/repo",
+                "clone_url": "https://github.com/octo/repo.git",
+            },
+        )
 
     async def run() -> None:
         async with httpx.AsyncClient(
             base_url="https://api.github.com",
             transport=httpx.MockTransport(handler),
         ) as http_client:
-            await GitHubClient(settings("secret-token"), http_client).get_repository("octo", "repo")
+            await GitHubClient(settings("secret-token"), http_client).get_repository(
+                "octo", "repo"
+            )
 
     import asyncio
 

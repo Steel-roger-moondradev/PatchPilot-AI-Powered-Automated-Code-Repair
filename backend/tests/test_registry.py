@@ -99,7 +99,9 @@ def test_expected_and_unexpected_callable_errors_are_safe(caplog) -> None:
             "expected",
             "Expected failure.",
             Arguments,
-            lambda: (_ for _ in ()).throw(RepositoryServiceError("failure", "safe expected error")),
+            lambda: (_ for _ in ()).throw(
+                RepositoryServiceError("failure", "safe expected error")
+            ),
         )
     )
     registry.register(

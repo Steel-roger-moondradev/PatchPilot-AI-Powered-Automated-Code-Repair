@@ -108,6 +108,8 @@ class GroqLLMAdapter:
 
 def _is_transient_provider_error(error: Exception) -> bool:
     status_code = getattr(error, "status_code", None)
-    return status_code == 408 or status_code == 429 or (
-        isinstance(status_code, int) and status_code >= 500
+    return (
+        status_code == 408
+        or status_code == 429
+        or (isinstance(status_code, int) and status_code >= 500)
     )

@@ -36,12 +36,18 @@ async def enforce_request_limits(request: Request, call_next):
         try:
             size = int(content_length)
         except ValueError:
-            return JSONResponse(status_code=400, content={"detail": "invalid content length"})
+            return JSONResponse(
+                status_code=400, content={"detail": "invalid content length"}
+            )
         from app.config import get_settings
 
         if size > get_settings().max_request_body_bytes:
-            return JSONResponse(status_code=413, content={"detail": "request body too large"})
+            return JSONResponse(
+                status_code=413, content={"detail": "request body too large"}
+            )
     return await call_next(request)
+
+
 app.include_router(health_router)
 app.include_router(github_router)
 app.include_router(workflows_router)

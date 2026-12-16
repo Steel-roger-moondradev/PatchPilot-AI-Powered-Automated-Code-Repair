@@ -140,11 +140,13 @@ def build_repository_tool_registry(settings: Settings | None = None) -> ToolRegi
             name="search_repository_code",
             description="Search bounded exact text matches in Python source files.",
             arguments_model=SearchRepositoryCodeArguments,
-            callable=lambda repository_path, query, max_results=100: search_repository_code(
-                repository_path,
-                query,
-                max_results=max_results,
-                settings=settings,
+            callable=lambda repository_path, query, max_results=100: (
+                search_repository_code(
+                    repository_path,
+                    query,
+                    max_results=max_results,
+                    settings=settings,
+                )
             ),
         )
     )
@@ -153,12 +155,14 @@ def build_repository_tool_registry(settings: Settings | None = None) -> ToolRegi
             name="read_repository_file",
             description="Read a bounded Python source file by repository-relative path.",
             arguments_model=ReadRepositoryFileArguments,
-            callable=lambda repository_path, relative_path, start_line=None, end_line=None: read_repository_file(
-                repository_path,
-                relative_path,
-                start_line=start_line,
-                end_line=end_line,
-                settings=settings,
+            callable=lambda repository_path, relative_path, start_line=None, end_line=None: (
+                read_repository_file(
+                    repository_path,
+                    relative_path,
+                    start_line=start_line,
+                    end_line=end_line,
+                    settings=settings,
+                )
             ),
         )
     )

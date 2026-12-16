@@ -33,7 +33,10 @@ def create_repository(tmp_path: Path) -> tuple[RepositoryService, Path]:
 
 
 def test_parse_clone_url_accepts_https_github_urls() -> None:
-    assert parse_github_clone_url("https://github.com/octo/repo.git") == ("octo", "repo")
+    assert parse_github_clone_url("https://github.com/octo/repo.git") == (
+        "octo",
+        "repo",
+    )
     assert parse_github_clone_url("https://github.com/octo/repo") == ("octo", "repo")
 
 
@@ -128,7 +131,9 @@ def test_oversized_files_are_skipped(tmp_path: Path) -> None:
     assert service.search_repository_code(root, "needle") == []
 
 
-def test_read_rejects_traversal_absolute_windows_and_non_python_paths(tmp_path: Path) -> None:
+def test_read_rejects_traversal_absolute_windows_and_non_python_paths(
+    tmp_path: Path,
+) -> None:
     service, root = create_repository(tmp_path)
     (root / "main.py").write_text("one\ntwo\nthree\n", encoding="utf-8")
     for path in ("../main.py", "C:\\main.py", "/main.py", "README.md"):
@@ -162,7 +167,9 @@ def test_read_full_file_preserves_terminal_newline(tmp_path: Path) -> None:
     assert result["content"] == content
 
 
-def test_read_rejects_symlink_escape_and_operations_do_not_change_root(tmp_path: Path) -> None:
+def test_read_rejects_symlink_escape_and_operations_do_not_change_root(
+    tmp_path: Path,
+) -> None:
     service, root = create_repository(tmp_path)
     target = root / "main.py"
     target.write_text("needle", encoding="utf-8")

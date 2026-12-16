@@ -1,5 +1,23 @@
+
+name: pathpilot2
+
 services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   api:
+    image: pathpilot2-api:latest
     build:
       context: .
       dockerfile: Dockerfile
@@ -7,15 +25,22 @@ services:
       - .env
     environment:
       APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: ${TEST_DATABASE_URL:?Set TEST_DATABASE_URL in .env}
+      REDIS_URL: redis://redis:6379/0
       REPOSITORY_ROOT: /app/data/repositories
       WORKSPACE_ROOT: /app/data/workspaces
-      DATABASE_URL: sqlite:////app/data/patchpilot.db
+      SANDBOX_HOST_WORKSPACE_ROOT: 'C:\Users\Dev moondra\Desktop\project\pathpilot2\data\workspaces'
+      EMBEDDING_MODEL_NAME: sentence-transformers/all-MiniLM-L6-v2
+      CHROMA_PERSIST_DIRECTORY: /app/data/chroma
+      HF_HOME: /app/data/huggingface
     ports:
       - "8000:8000"
     volumes:
-      - patchpilot-data:/app/data
+      - ./data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
     restart: unless-stopped
-    # The API intentionally has no Docker socket or privileged access.
     healthcheck:
       test:
         [
@@ -29,5 +54,37 @@ services:
       retries: 3
       start_period: 10s
 
+  worker:
+    image: pathpilot2-api:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: ${TEST_DATABASE_URL:?Set TEST_DATABASE_URL in .env}
+      REDIS_URL: redis://redis:6379/0
+      DOCKER_HOST: unix:///var/run/docker.sock
+      REPOSITORY_ROOT: /app/data/repositories
+      WORKSPACE_ROOT: /app/data/workspaces
+      SANDBOX_HOST_WORKSPACE_ROOT: 'C:\Users\Dev moondra\Desktop\project\pathpilot2\data\workspaces'
+      EMBEDDING_MODEL_NAME: sentence-transformers/all-MiniLM-L6-v2
+      CHROMA_PERSIST_DIRECTORY: /app/data/chroma
+      HF_HOME: /app/data/huggingface
+    volumes:
+      - ./data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "0"
+    command: celery -A app.celery_app:celery_app worker --loglevel=INFO --concurrency=2
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      disable: true
+
 volumes:
-  patchpilot-data:
+  redis-data:
+    name: pathpilot2_redis-data

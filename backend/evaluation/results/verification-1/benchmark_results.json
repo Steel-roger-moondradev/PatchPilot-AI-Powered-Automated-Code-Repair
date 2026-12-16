@@ -1,0 +1,1170 @@
+{
+  "dataset": "backend\\evaluation\\retrieval_dataset.json",
+  "issue_count": 23,
+  "k": 5,
+  "repository_count": 8,
+  "strategies": {
+    "keyword": {
+      "precision_at_5": 0.24347826086956523,
+      "recall_at_5": 0.5644927536231884,
+      "mrr": 0.6260869565217392,
+      "average_latency_ms": 195.04426086956522
+    },
+    "semantic": {
+      "precision_at_5": 0.0,
+      "recall_at_5": 0.0,
+      "mrr": 0.0,
+      "average_latency_ms": 3.4798260869565216
+    },
+    "hybrid": {
+      "precision_at_5": 0.24347826086956523,
+      "recall_at_5": 0.5644927536231884,
+      "mrr": 0.6260869565217392,
+      "average_latency_ms": 190.07021739130434
+    }
+  },
+  "issues": [
+    {
+      "issue_id": "flask-6093",
+      "repository": "pallets/flask",
+      "query": "IPv6 addresses are parsed incorrectly because code partitions addresses at the first colon. This breaks session_transaction value setting and Flask.run when SERVER_NAME is set. Handle bracketed IPv6 host and port values correctly.",
+      "relevant_files": [
+        "src/flask/app.py",
+        "src/flask/testing.py",
+        "tests/test_basic.py",
+        "tests/test_testing.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 611,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "src/flask/app.py",
+            "src/flask/sansio/app.py",
+            "src/flask/sansio/scaffold.py",
+            "src/flask/helpers.py",
+            "src/flask/cli.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.25,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 63.66
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 3.929
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "src/flask/app.py",
+            "src/flask/sansio/app.py",
+            "src/flask/sansio/scaffold.py",
+            "src/flask/helpers.py",
+            "src/flask/cli.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.25,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 51.373
+        }
+      }
+    },
+    {
+      "issue_id": "pytest-15570",
+      "repository": "pytest-dev/pytest",
+      "query": "Assertion explanation crashes or reports identical items when comparing two dataclass or attrs classes. The comparison path treats class objects as dataclass instances and tries to read field values from the class itself. Only drill into dataclass and attrs instances, not classes.",
+      "relevant_files": [
+        "src/_pytest/assertion/_compare_any.py",
+        "testing/test_assertion.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 2403,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "src/_pytest/assertion/_compare_any.py",
+            "src/_pytest/nodeid.py",
+            "src/_pytest/approx.py",
+            "src/_pytest/pytester.py",
+            "scripts/diff-assert-rewrite.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 173.102
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 6.914
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "src/_pytest/assertion/_compare_any.py",
+            "src/_pytest/nodeid.py",
+            "src/_pytest/approx.py",
+            "src/_pytest/pytester.py",
+            "scripts/diff-assert-rewrite.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 165.944
+        }
+      }
+    },
+    {
+      "issue_id": "pytest-8748",
+      "repository": "pytest-dev/pytest",
+      "query": "unittest.mock.patch.multiple passes generated mocks to a test function as keyword arguments, but pytest treats those names as fixture requests. Tests using patch.multiple therefore fail with fixture not found unless the class subclasses unittest.TestCase. Exclude patch.multiple keyword arguments from pytest fixture discovery.",
+      "relevant_files": [
+        "src/_pytest/compat.py",
+        "testing/python/integration.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 2403,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "src/_pytest/compat.py",
+            "src/_pytest/nodes.py",
+            "src/_pytest/fixtures.py",
+            "testing/python/integration.py",
+            "src/_pytest/mark/structures.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 180.084
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 2.91
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "src/_pytest/compat.py",
+            "src/_pytest/nodes.py",
+            "src/_pytest/fixtures.py",
+            "testing/python/integration.py",
+            "src/_pytest/mark/structures.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 217.826
+        }
+      }
+    },
+    {
+      "issue_id": "pytest-15453",
+      "repository": "pytest-dev/pytest",
+      "query": "JUnit XML with junit_family=xunit1 or legacy writes OS-specific backslashes in the testcase file attribute on Windows, while nodeids use forward slashes. Normalize file paths in the XML output to forward slashes without changing Item.location or terminal output.",
+      "relevant_files": [
+        "src/_pytest/junitxml.py",
+        "testing/test_junitxml.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 2403,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "src/_pytest/junitxml.py",
+            "src/_pytest/nodes.py",
+            "src/_pytest/_argcomplete.py",
+            "src/_pytest/pytester.py",
+            "src/_pytest/monkeypatch.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 214.907
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 4.699
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "src/_pytest/junitxml.py",
+            "src/_pytest/nodes.py",
+            "src/_pytest/_argcomplete.py",
+            "src/_pytest/pytester.py",
+            "src/_pytest/monkeypatch.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 164.876
+        }
+      }
+    },
+    {
+      "issue_id": "pytest-9582",
+      "repository": "pytest-dev/pytest",
+      "query": "Assertion rewriting inside an Enum class body raises TypeError because temporary assertion variables are inserted into the Enum namespace and collide with enum member names. Skip assertion rewriting for assert statements evaluated directly in class bodies.",
+      "relevant_files": [
+        "src/_pytest/assertion/rewrite.py",
+        "testing/test_assertrewrite.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 2403,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "testing/python/metafunc.py",
+            "src/_pytest/python.py",
+            "src/_pytest/assertion/rewrite.py",
+            "src/_pytest/recwarn.py",
+            "src/_pytest/pathlib.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 0.3333333333333333,
+          "latency_ms": 171.871
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 3.163
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "testing/python/metafunc.py",
+            "src/_pytest/python.py",
+            "src/_pytest/assertion/rewrite.py",
+            "src/_pytest/recwarn.py",
+            "src/_pytest/pathlib.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 0.3333333333333333,
+          "latency_ms": 165.95
+        }
+      }
+    },
+    {
+      "issue_id": "pytest-15412",
+      "repository": "pytest-dev/pytest",
+      "query": "pytest.approx raises TypeError for sequences containing non-numeric values such as None when relative tolerance is passed. Non-numeric expected values are compared by equality and should not be required to support abs before the comparison short-circuits.",
+      "relevant_files": [
+        "src/_pytest/approx.py",
+        "testing/python/approx.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 2403,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "src/_pytest/approx.py",
+            "testing/python/approx.py",
+            "src/_pytest/recwarn.py",
+            "src/_pytest/unittest.py",
+            "src/_pytest/raises.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 156.065
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 2.818
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "src/_pytest/approx.py",
+            "testing/python/approx.py",
+            "src/_pytest/recwarn.py",
+            "src/_pytest/unittest.py",
+            "src/_pytest/raises.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 152.521
+        }
+      }
+    },
+    {
+      "issue_id": "pytest-15432",
+      "repository": "pytest-dev/pytest",
+      "query": "monkeypatch.setenv(name, value, prepend=separator) appends a trailing separator when the environment variable exists but has an empty value. For path variables this adds the current directory to the child process search path. Handle empty existing values explicitly when prepending.",
+      "relevant_files": [
+        "src/_pytest/monkeypatch.py",
+        "testing/test_monkeypatch.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 2403,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "src/_pytest/monkeypatch.py",
+            "src/_pytest/pytester.py",
+            "src/_pytest/fixtures.py",
+            "src/_pytest/config/argparsing.py",
+            "src/_pytest/pathlib.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 153.033
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 3.287
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "src/_pytest/monkeypatch.py",
+            "src/_pytest/pytester.py",
+            "src/_pytest/fixtures.py",
+            "src/_pytest/config/argparsing.py",
+            "src/_pytest/pathlib.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 161.441
+        }
+      }
+    },
+    {
+      "issue_id": "pytest-15237",
+      "repository": "pytest-dev/pytest",
+      "query": "Log capture setup raises RuntimeError: dictionary changed size during iteration when another thread registers a logger concurrently. pytest iterates the live logging registry while logging.getLogger mutates it. Snapshot the registry before iterating during capture setup.",
+      "relevant_files": [
+        "src/_pytest/logging.py",
+        "testing/logging/test_fixture.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 2403,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "src/_pytest/logging.py",
+            "src/_pytest/capture.py",
+            "src/_pytest/debugging.py",
+            "testing/code/test_excinfo.py",
+            "testing/python/collect.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 155.221
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 2.937
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "src/_pytest/logging.py",
+            "src/_pytest/capture.py",
+            "src/_pytest/debugging.py",
+            "testing/code/test_excinfo.py",
+            "testing/python/collect.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 149.828
+        }
+      }
+    },
+    {
+      "issue_id": "pytest-15435",
+      "repository": "pytest-dev/pytest",
+      "query": "Concurrent pytest sessions sharing a temporary root can race while removing old garbage directories. The final rmdir fails with Directory not empty when another session inserts a lock file after cleanup has started. Make garbage-directory cleanup safe under concurrent sessions.",
+      "relevant_files": [
+        "src/_pytest/pathlib.py",
+        "testing/test_pathlib.py",
+        "testing/test_tmpdir.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 2403,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "testing/test_tmpdir.py",
+            "src/_pytest/_py/path.py",
+            "src/_pytest/pathlib.py",
+            "src/_pytest/cacheprovider.py",
+            "src/_pytest/tmpdir.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.6666666666666666,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 171.443
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 3.013
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "testing/test_tmpdir.py",
+            "src/_pytest/_py/path.py",
+            "src/_pytest/pathlib.py",
+            "src/_pytest/cacheprovider.py",
+            "src/_pytest/tmpdir.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.6666666666666666,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 153.219
+        }
+      }
+    },
+    {
+      "issue_id": "click-3362",
+      "repository": "pallets/click",
+      "query": "Click HelpFormatter.write_usage breaks long command-line option names at hyphens when wrapping usage text. Hyphenated options should remain intact on one line rather than splitting into separate words.",
+      "relevant_files": [
+        "src/click/_textwrap.py",
+        "src/click/formatting.py",
+        "tests/test_formatting.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 757,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "src/click/core.py",
+            "src/click/formatting.py",
+            "tests/test_formatting.py",
+            "tests/test_custom_classes.py",
+            "tests/test_options.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.6666666666666666,
+          "reciprocal_rank": 0.5,
+          "latency_ms": 37.137
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 0.736
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "src/click/core.py",
+            "src/click/formatting.py",
+            "tests/test_formatting.py",
+            "tests/test_custom_classes.py",
+            "tests/test_options.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.6666666666666666,
+          "reciprocal_rank": 0.5,
+          "latency_ms": 36.93
+        }
+      }
+    },
+    {
+      "issue_id": "click-3822",
+      "repository": "pallets/click",
+      "query": "click.Path has a path_type parameter that converts prompt input to a selected path class, but click.Path.convert is typed as always returning str, bytes, or os.PathLike. Make the return type generic and preserve the concrete path_type in static type inference.",
+      "relevant_files": [
+        "src/click/types.py",
+        "tests/test_types/test_Path.py",
+        "tests/typing/typing_path.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 757,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "src/click/testing.py",
+            "src/click/termui.py",
+            "src/click/core.py",
+            "src/click/utils.py",
+            "src/click/types.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.3333333333333333,
+          "reciprocal_rank": 0.2,
+          "latency_ms": 38.74
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 0.678
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "src/click/testing.py",
+            "src/click/termui.py",
+            "src/click/core.py",
+            "src/click/utils.py",
+            "src/click/types.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.3333333333333333,
+          "reciprocal_rank": 0.2,
+          "latency_ms": 38.302
+        }
+      }
+    },
+    {
+      "issue_id": "httpx-306",
+      "repository": "encode/httpx",
+      "query": "HTTPX should support SSL_CERT_FILE, REQUESTS_CA_BUNDLE, and CURL_CA_BUNDLE when trust_env is enabled and no CA bundle is specified. Check the environment variables in the documented priority order and skip invalid paths before trying the next variable.",
+      "relevant_files": [
+        "httpx/_config.py",
+        "httpx/_utils.py",
+        "tests/test_config.py",
+        "tests/test_utils.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 665,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "httpx/_client.py",
+            "httpx/_api.py",
+            "httpx/_main.py",
+            "tests/conftest.py",
+            "httpx/_config.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.25,
+          "reciprocal_rank": 0.2,
+          "latency_ms": 42.905
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 0.584
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "httpx/_client.py",
+            "httpx/_api.py",
+            "httpx/_main.py",
+            "tests/conftest.py",
+            "httpx/_config.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.25,
+          "reciprocal_rank": 0.2,
+          "latency_ms": 30.516
+        }
+      }
+    },
+    {
+      "issue_id": "httpx-481",
+      "repository": "encode/httpx",
+      "query": "HTTPX multipart file uploads fail for tuple values with a None filename and for string contents. multipart_encode attempts to format a None filename as text and assumes every file value provides a read method. Support optional filenames and string payload contents.",
+      "relevant_files": [
+        "httpx/_multipart.py",
+        "tests/test_multipart.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 665,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "httpx/_multipart.py",
+            "httpx/_main.py",
+            "httpx/_urls.py",
+            "httpx/_content.py",
+            "httpx/_transports/base.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 35.068
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 0.579
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "httpx/_multipart.py",
+            "httpx/_main.py",
+            "httpx/_urls.py",
+            "httpx/_content.py",
+            "httpx/_transports/base.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 0.5,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 30.287
+        }
+      }
+    },
+    {
+      "issue_id": "pydantic-14397",
+      "repository": "pydantic/pydantic",
+      "query": "When Decimal or Fraction serialization calls Python str() and that method raises, the exception is swallowed and JSON output contains an unprintable placeholder. Serialization should propagate the original string conversion error rather than silently return successful but corrupted JSON.",
+      "relevant_files": [
+        "tests/types/test_decimal.py",
+        "tests/types/test_fraction.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 11518,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "pydantic/root_model.py",
+            "pydantic/_internal/_generate_schema.py",
+            "pydantic/main.py",
+            "pydantic/_internal/_known_annotated_metadata.py",
+            "pydantic/type_adapter.py"
+          ],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 443.319
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 6.483
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "pydantic/root_model.py",
+            "pydantic/_internal/_generate_schema.py",
+            "pydantic/main.py",
+            "pydantic/_internal/_known_annotated_metadata.py",
+            "pydantic/type_adapter.py"
+          ],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 418.678
+        }
+      }
+    },
+    {
+      "issue_id": "pydantic-14431",
+      "repository": "pydantic/pydantic",
+      "query": "Datetime values with UTC offsets containing seconds lose the seconds when serialized to JSON, changing the represented instant. The parser also rejects offsets with seconds. Preserve second-level timezone offsets during serialization and parsing.",
+      "relevant_files": [
+        "tests/types/test_datetime.py",
+        "tests/types/test_time.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 11518,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "pydantic/functional_serializers.py",
+            "pydantic/_internal/_config.py",
+            "pydantic-core/python/pydantic_core/core_schema.py",
+            "pydantic/config.py",
+            "pydantic/json_schema.py"
+          ],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 417.155
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 6.038
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "pydantic/functional_serializers.py",
+            "pydantic/_internal/_config.py",
+            "pydantic-core/python/pydantic_core/core_schema.py",
+            "pydantic/config.py",
+            "pydantic/json_schema.py"
+          ],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 418.527
+        }
+      }
+    },
+    {
+      "issue_id": "requests-6813",
+      "repository": "psf/requests",
+      "query": "The Session.request API documentation describes the timeout argument as how long to wait but omits that the unit is seconds, unlike the top-level requests.request documentation. Make the Session.request timeout documentation explicitly state seconds.",
+      "relevant_files": [
+        "src/requests/sessions.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 275,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "src/requests/adapters.py",
+            "src/requests/api.py",
+            "src/requests/sessions.py",
+            "src/requests/models.py",
+            "docs/conf.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 0.3333333333333333,
+          "latency_ms": 21.031
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 0.385
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "src/requests/adapters.py",
+            "src/requests/api.py",
+            "src/requests/sessions.py",
+            "src/requests/models.py",
+            "docs/conf.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 0.3333333333333333,
+          "latency_ms": 22.264
+        }
+      }
+    },
+    {
+      "issue_id": "mypy-22514",
+      "repository": "python/mypy",
+      "query": "A regression rejects a list of enum literal tuples when passed to a function expecting Sequence of a union of tuple literal types. The code passes on the parent commit but reports an incompatible argument type after a type inference change. Narrow types only when they still match after removing last-known values.",
+      "relevant_files": [
+        "mypy/checkexpr.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 3249,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "mypy/typestate.py",
+            "mypy/plugins/enums.py",
+            "mypy/checkexpr.py",
+            "mypy/expandtype.py",
+            "mypy/binder.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 0.3333333333333333,
+          "latency_ms": 327.5
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 5.308
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "mypy/typestate.py",
+            "mypy/plugins/enums.py",
+            "mypy/checkexpr.py",
+            "mypy/expandtype.py",
+            "mypy/binder.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 0.3333333333333333,
+          "latency_ms": 299.522
+        }
+      },
+      "retrieval_diagnostic": {
+        "target_path": "mypy/checkexpr.py",
+        "present_in_file_structures": true,
+        "indexed_chunk_count": 20,
+        "strategies": {
+          "keyword": {
+            "candidate_chunk_count": 100,
+            "target_chunk_rank": 3,
+            "target_file_rank": 3,
+            "target_chunk_score": 0.947368,
+            "target_chunk_lines": {
+              "start_line": 3300,
+              "end_line": 3379
+            },
+            "final_retrieved_file_rank": 3
+          },
+          "semantic": {
+            "candidate_chunk_count": 0,
+            "target_chunk_rank": null,
+            "target_file_rank": null,
+            "target_chunk_score": null,
+            "target_chunk_lines": null,
+            "final_retrieved_file_rank": null
+          },
+          "hybrid": {
+            "candidate_chunk_count": 100,
+            "target_chunk_rank": 3,
+            "target_file_rank": 3,
+            "target_chunk_score": 0.378947,
+            "target_chunk_lines": {
+              "start_line": 3300,
+              "end_line": 3379
+            },
+            "final_retrieved_file_rank": 3
+          }
+        }
+      }
+    },
+    {
+      "issue_id": "mypy-22513",
+      "repository": "python/mypy",
+      "query": "A regression reports a type error for a dictionary whose optional value type is a generic union of callables. The error disappears if the dictionary is non-optional, type variables are removed, or the union is removed. Preserve the exact return context during two-sided inference.",
+      "relevant_files": [
+        "mypy/checkexpr.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 3249,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "mypy/typestate.py",
+            "mypy/checkexpr.py",
+            "mypy/constraints.py",
+            "mypy/binder.py",
+            "mypy/expandtype.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 0.5,
+          "latency_ms": 294.901
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 5.248
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "mypy/typestate.py",
+            "mypy/checkexpr.py",
+            "mypy/constraints.py",
+            "mypy/binder.py",
+            "mypy/expandtype.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 0.5,
+          "latency_ms": 295.658
+        }
+      },
+      "retrieval_diagnostic": {
+        "target_path": "mypy/checkexpr.py",
+        "present_in_file_structures": true,
+        "indexed_chunk_count": 20,
+        "strategies": {
+          "keyword": {
+            "candidate_chunk_count": 100,
+            "target_chunk_rank": 2,
+            "target_file_rank": 2,
+            "target_chunk_score": 1.0,
+            "target_chunk_lines": {
+              "start_line": 1550,
+              "end_line": 1629
+            },
+            "final_retrieved_file_rank": 2
+          },
+          "semantic": {
+            "candidate_chunk_count": 0,
+            "target_chunk_rank": null,
+            "target_file_rank": null,
+            "target_chunk_score": null,
+            "target_chunk_lines": null,
+            "final_retrieved_file_rank": null
+          },
+          "hybrid": {
+            "candidate_chunk_count": 100,
+            "target_chunk_rank": 2,
+            "target_file_rank": 2,
+            "target_chunk_score": 0.4,
+            "target_chunk_lines": {
+              "start_line": 1550,
+              "end_line": 1629
+            },
+            "final_retrieved_file_rank": 2
+          }
+        }
+      }
+    },
+    {
+      "issue_id": "mypy-22446",
+      "repository": "python/mypy",
+      "query": "mypyc compiled subclasses leak the base class's overridden attribute default on every instantiation. The generated defaults setup stores the base default and overwrites it with the subclass default without releasing the first value. Avoid initializing the inherited default when the subclass overrides it or release it before replacement.",
+      "relevant_files": [
+        "mypyc/irbuild/classdef.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 3249,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "mypyc/irbuild/classdef.py",
+            "mypyc/ir/class_ir.py",
+            "mypyc/irbuild/function.py",
+            "mypyc/analysis/attrdefined.py",
+            "mypyc/ir/rtypes.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 309.755
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 3.915
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "mypyc/irbuild/classdef.py",
+            "mypyc/ir/class_ir.py",
+            "mypyc/irbuild/function.py",
+            "mypyc/analysis/attrdefined.py",
+            "mypyc/ir/rtypes.py"
+          ],
+          "precision_at_5": 0.2,
+          "recall_at_5": 1.0,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 295.99
+        }
+      }
+    },
+    {
+      "issue_id": "mypy-22424",
+      "repository": "python/mypy",
+      "query": "Running mypy with --pretty crashes with an internal IndexError on an EOF syntax error because the formatter reads a source line beyond the end of the file. Guard the line lookup so malformed input reports the syntax error without crashing.",
+      "relevant_files": [
+        "mypy/errors.py",
+        "mypy/test/testformatter.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 3249,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "mypy/options.py",
+            "mypy/main.py",
+            "mypyc/build.py",
+            "mypy/server/aststrip.py",
+            "mypyc/codegen/emitmodule.py"
+          ],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 295.555
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 3.89
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "mypy/options.py",
+            "mypy/main.py",
+            "mypyc/build.py",
+            "mypy/server/aststrip.py",
+            "mypyc/codegen/emitmodule.py"
+          ],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 338.301
+        }
+      }
+    },
+    {
+      "issue_id": "celery-10783",
+      "repository": "celery/celery",
+      "query": "A chain ending in a chord with a nested chord in its header can lose the errback after the chord is frozen. With task_allow_error_cb_on_chord_header enabled, nested chord failures can also invoke an errback twice. Preserve nested chord error callback linkage when freezing and avoid duplicate registration.",
+      "relevant_files": [
+        "celery/backends/base.py",
+        "celery/canvas.py",
+        "t/integration/test_canvas.py",
+        "t/unit/tasks/test_canvas.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 3200,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "celery/app/task.py",
+            "t/unit/tasks/test_canvas.py",
+            "celery/backends/base.py",
+            "celery/canvas.py",
+            "t/unit/backends/test_redis.py"
+          ],
+          "precision_at_5": 0.6,
+          "recall_at_5": 0.75,
+          "reciprocal_rank": 0.5,
+          "latency_ms": 272.278
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 4.166
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "celery/app/task.py",
+            "t/unit/tasks/test_canvas.py",
+            "celery/backends/base.py",
+            "celery/canvas.py",
+            "t/unit/backends/test_redis.py"
+          ],
+          "precision_at_5": 0.6,
+          "recall_at_5": 0.75,
+          "reciprocal_rank": 0.5,
+          "latency_ms": 249.618
+        }
+      }
+    },
+    {
+      "issue_id": "celery-11078",
+      "repository": "celery/celery",
+      "query": "In threads and gevent worker pools, a task revoked or expired while waiting for a worker slot still runs and finishes successfully. Re-check revocation or expiry when queued work starts, not only before handing it to the pool.",
+      "relevant_files": [
+        "celery/concurrency/base.py",
+        "celery/worker/request.py",
+        "t/smoke/tests/test_revoke_queued.py",
+        "t/unit/concurrency/test_concurrency.py",
+        "t/unit/worker/test_request.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 3200,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "t/smoke/tests/test_revoke_queued.py",
+            "celery/worker/request.py",
+            "t/smoke/tests/quorum_queues/test_qos.py",
+            "celery/concurrency/asynpool.py",
+            "celery/backends/redis.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.4,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 253.283
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 4.194
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "t/smoke/tests/test_revoke_queued.py",
+            "celery/worker/request.py",
+            "t/smoke/tests/quorum_queues/test_qos.py",
+            "celery/concurrency/asynpool.py",
+            "celery/backends/redis.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.4,
+          "reciprocal_rank": 1.0,
+          "latency_ms": 252.554
+        }
+      }
+    },
+    {
+      "issue_id": "celery-11092",
+      "repository": "celery/celery",
+      "query": "A prefork Celery worker stopped with SIGQUIT performs a cold shutdown but never emits the worker_shutdown signal. Signal handlers that flush metrics or close connections therefore do not run. Emit the worker_shutdown signal during cold termination as well as warm stop.",
+      "relevant_files": [
+        "celery/worker/worker.py",
+        "t/smoke/tests/test_signals.py",
+        "t/unit/worker/test_worker.py"
+      ],
+      "index_mode": "exact_fallback",
+      "indexed_chunks": 3200,
+      "strategies": {
+        "keyword": {
+          "retrieved_files": [
+            "celery/apps/worker.py",
+            "celery/worker/worker.py",
+            "t/unit/worker/test_worker.py",
+            "t/unit/apps/test_worker.py",
+            "celery/worker/request.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.6666666666666666,
+          "reciprocal_rank": 0.5,
+          "latency_ms": 258.005
+        },
+        "semantic": {
+          "retrieved_files": [],
+          "precision_at_5": 0.0,
+          "recall_at_5": 0.0,
+          "reciprocal_rank": 0.0,
+          "latency_ms": 4.162
+        },
+        "hybrid": {
+          "retrieved_files": [
+            "celery/apps/worker.py",
+            "celery/worker/worker.py",
+            "t/unit/worker/test_worker.py",
+            "t/unit/apps/test_worker.py",
+            "celery/worker/request.py"
+          ],
+          "precision_at_5": 0.4,
+          "recall_at_5": 0.6666666666666666,
+          "reciprocal_rank": 0.5,
+          "latency_ms": 261.49
+        }
+      }
+    }
+  ],
+  "diagnostic_target": "mypy/checkexpr.py"
+}

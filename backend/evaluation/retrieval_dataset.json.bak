@@ -1,0 +1,262 @@
+[
+  {
+    "issue_id": "flask-6093",
+    "query": "IPv6 addresses are parsed incorrectly because code partitions addresses at the first colon. This breaks session_transaction value setting and Flask.run when SERVER_NAME is set. Handle bracketed IPv6 host and port values correctly.",
+    "repository": "pallets/flask",
+    "relevant_files": [
+      "src/flask/app.py",
+      "src/flask/testing.py",
+      "tests/test_basic.py",
+      "tests/test_testing.py"
+    ],
+    "source_issue_url": "https://github.com/pallets/flask/issues/6093",
+    "fix_pr_url": "https://github.com/pallets/flask/pull/6096"
+  },
+  {
+    "issue_id": "pytest-15570",
+    "query": "Assertion explanation crashes or reports identical items when comparing two dataclass or attrs classes. The comparison path treats class objects as dataclass instances and tries to read field values from the class itself. Only drill into dataclass and attrs instances, not classes.",
+    "repository": "pytest-dev/pytest",
+    "relevant_files": [
+      "src/_pytest/assertion/_compare_any.py",
+      "testing/test_assertion.py"
+    ],
+    "source_issue_url": "https://github.com/pytest-dev/pytest/issues/15570",
+    "fix_pr_url": "https://github.com/pytest-dev/pytest/pull/15571"
+  },
+  {
+    "issue_id": "pytest-8748",
+    "query": "unittest.mock.patch.multiple passes generated mocks to a test function as keyword arguments, but pytest treats those names as fixture requests. Tests using patch.multiple therefore fail with fixture not found unless the class subclasses unittest.TestCase. Exclude patch.multiple keyword arguments from pytest fixture discovery.",
+    "repository": "pytest-dev/pytest",
+    "relevant_files": [
+      "src/_pytest/compat.py",
+      "testing/python/integration.py"
+    ],
+    "source_issue_url": "https://github.com/pytest-dev/pytest/issues/8748",
+    "fix_pr_url": "https://github.com/pytest-dev/pytest/pull/15418"
+  },
+  {
+    "issue_id": "pytest-15453",
+    "query": "JUnit XML with junit_family=xunit1 or legacy writes OS-specific backslashes in the testcase file attribute on Windows, while nodeids use forward slashes. Normalize file paths in the XML output to forward slashes without changing Item.location or terminal output.",
+    "repository": "pytest-dev/pytest",
+    "relevant_files": ["src/_pytest/junitxml.py", "testing/test_junitxml.py"],
+    "source_issue_url": "https://github.com/pytest-dev/pytest/issues/15453",
+    "fix_pr_url": "https://github.com/pytest-dev/pytest/pull/15454"
+  },
+  {
+    "issue_id": "pytest-9582",
+    "query": "Assertion rewriting inside an Enum class body raises TypeError because temporary assertion variables are inserted into the Enum namespace and collide with enum member names. Skip assertion rewriting for assert statements evaluated directly in class bodies.",
+    "repository": "pytest-dev/pytest",
+    "relevant_files": [
+      "src/_pytest/assertion/rewrite.py",
+      "testing/test_assertrewrite.py"
+    ],
+    "source_issue_url": "https://github.com/pytest-dev/pytest/issues/9582",
+    "fix_pr_url": "https://github.com/pytest-dev/pytest/pull/15476"
+  },
+  {
+    "issue_id": "pytest-15412",
+    "query": "pytest.approx raises TypeError for sequences containing non-numeric values such as None when relative tolerance is passed. Non-numeric expected values are compared by equality and should not be required to support abs before the comparison short-circuits.",
+    "repository": "pytest-dev/pytest",
+    "relevant_files": ["src/_pytest/approx.py", "testing/python/approx.py"],
+    "source_issue_url": "https://github.com/pytest-dev/pytest/issues/15412",
+    "fix_pr_url": "https://github.com/pytest-dev/pytest/pull/15486"
+  },
+  {
+    "issue_id": "pytest-15432",
+    "query": "monkeypatch.setenv(name, value, prepend=separator) appends a trailing separator when the environment variable exists but has an empty value. For path variables this adds the current directory to the child process search path. Handle empty existing values explicitly when prepending.",
+    "repository": "pytest-dev/pytest",
+    "relevant_files": [
+      "src/_pytest/monkeypatch.py",
+      "testing/test_monkeypatch.py"
+    ],
+    "source_issue_url": "https://github.com/pytest-dev/pytest/issues/15432",
+    "fix_pr_url": "https://github.com/pytest-dev/pytest/pull/15433"
+  },
+  {
+    "issue_id": "pytest-15237",
+    "query": "Log capture setup raises RuntimeError: dictionary changed size during iteration when another thread registers a logger concurrently. pytest iterates the live logging registry while logging.getLogger mutates it. Snapshot the registry before iterating during capture setup.",
+    "repository": "pytest-dev/pytest",
+    "relevant_files": [
+      "src/_pytest/logging.py",
+      "testing/logging/test_fixture.py"
+    ],
+    "source_issue_url": "https://github.com/pytest-dev/pytest/issues/15237",
+    "fix_pr_url": "https://github.com/pytest-dev/pytest/pull/15238"
+  },
+  {
+    "issue_id": "pytest-15435",
+    "query": "Concurrent pytest sessions sharing a temporary root can race while removing old garbage directories. The final rmdir fails with Directory not empty when another session inserts a lock file after cleanup has started. Make garbage-directory cleanup safe under concurrent sessions.",
+    "repository": "pytest-dev/pytest",
+    "relevant_files": [
+      "src/_pytest/pathlib.py",
+      "testing/test_pathlib.py",
+      "testing/test_tmpdir.py"
+    ],
+    "source_issue_url": "https://github.com/pytest-dev/pytest/issues/15435",
+    "fix_pr_url": "https://github.com/pytest-dev/pytest/pull/15458"
+  },
+  {
+    "issue_id": "click-3362",
+    "query": "Click HelpFormatter.write_usage breaks long command-line option names at hyphens when wrapping usage text. Hyphenated options should remain intact on one line rather than splitting into separate words.",
+    "repository": "pallets/click",
+    "relevant_files": [
+      "src/click/_textwrap.py",
+      "src/click/formatting.py",
+      "tests/test_formatting.py"
+    ],
+    "source_issue_url": "https://github.com/pallets/click/issues/3362",
+    "fix_pr_url": "https://github.com/pallets/click/pull/3902"
+  },
+  {
+    "issue_id": "click-3822",
+    "query": "click.Path has a path_type parameter that converts prompt input to a selected path class, but click.Path.convert is typed as always returning str, bytes, or os.PathLike. Make the return type generic and preserve the concrete path_type in static type inference.",
+    "repository": "pallets/click",
+    "relevant_files": [
+      "src/click/types.py",
+      "tests/test_types/test_Path.py",
+      "tests/typing/typing_path.py"
+    ],
+    "source_issue_url": "https://github.com/pallets/click/issues/3822",
+    "fix_pr_url": "https://github.com/pallets/click/pull/3858"
+  },
+  {
+    "issue_id": "httpx-306",
+    "query": "HTTPX should support SSL_CERT_FILE, REQUESTS_CA_BUNDLE, and CURL_CA_BUNDLE when trust_env is enabled and no CA bundle is specified. Check the environment variables in the documented priority order and skip invalid paths before trying the next variable.",
+    "repository": "encode/httpx",
+    "relevant_files": [
+      "httpx/_config.py",
+      "httpx/_utils.py",
+      "tests/test_config.py",
+      "tests/test_utils.py"
+    ],
+    "source_issue_url": "https://github.com/encode/httpx/issues/306",
+    "fix_pr_url": "https://github.com/encode/httpx/pull/307",
+    "path_note": "The original PR used httpx/config.py and httpx/utils.py; these modules have since been renamed with leading underscores on the current default branch."
+  },
+  {
+    "issue_id": "httpx-481",
+    "query": "HTTPX multipart file uploads fail for tuple values with a None filename and for string contents. multipart_encode attempts to format a None filename as text and assumes every file value provides a read method. Support optional filenames and string payload contents.",
+    "repository": "encode/httpx",
+    "relevant_files": ["httpx/_multipart.py", "tests/test_multipart.py"],
+    "source_issue_url": "https://github.com/encode/httpx/issues/481",
+    "fix_pr_url": "https://github.com/encode/httpx/pull/482",
+    "path_note": "The original PR used httpx/multipart.py; this module has since been renamed to httpx/_multipart.py on the current default branch."
+  },
+  {
+    "issue_id": "pydantic-14397",
+    "query": "When Decimal or Fraction serialization calls Python str() and that method raises, the exception is swallowed and JSON output contains an unprintable placeholder. Serialization should propagate the original string conversion error rather than silently return successful but corrupted JSON.",
+    "repository": "pydantic/pydantic",
+    "relevant_files": [
+      "pydantic-core/src/serializers/infer.rs",
+      "tests/types/test_decimal.py",
+      "tests/types/test_fraction.py"
+    ],
+    "source_issue_url": "https://github.com/pydantic/pydantic/issues/14397",
+    "fix_pr_url": "https://github.com/pydantic/pydantic/pull/14440"
+  },
+  {
+    "issue_id": "pydantic-14431",
+    "query": "Datetime values with UTC offsets containing seconds lose the seconds when serialized to JSON, changing the represented instant. The parser also rejects offsets with seconds. Preserve second-level timezone offsets during serialization and parsing.",
+    "repository": "pydantic/pydantic",
+    "relevant_files": [
+      "pydantic-core/Cargo.toml",
+      "pydantic-core/Cargo.lock",
+      "tests/types/test_datetime.py",
+      "tests/types/test_time.py"
+    ],
+    "source_issue_url": "https://github.com/pydantic/pydantic/issues/14431",
+    "fix_pr_url": "https://github.com/pydantic/pydantic/pull/14525",
+    "path_note": "The merged PR upgrades the speedate dependency and adds/updates datetime and time tests; the parsing implementation itself is in that dependency."
+  },
+  {
+    "issue_id": "requests-6813",
+    "query": "The Session.request API documentation describes the timeout argument as how long to wait but omits that the unit is seconds, unlike the top-level requests.request documentation. Make the Session.request timeout documentation explicitly state seconds.",
+    "repository": "psf/requests",
+    "relevant_files": ["src/requests/sessions.py"],
+    "source_issue_url": "https://github.com/psf/requests/issues/6813",
+    "fix_pr_url": "https://github.com/psf/requests/pull/6994",
+    "evaluation_note": "Documentation/API-contract retrieval case rather than a runtime bug."
+  },
+  {
+    "issue_id": "mypy-22514",
+    "query": "A regression rejects a list of enum literal tuples when passed to a function expecting Sequence of a union of tuple literal types. The code passes on the parent commit but reports an incompatible argument type after a type inference change. Narrow types only when they still match after removing last-known values.",
+    "repository": "python/mypy",
+    "relevant_files": [
+      "mypy/checkexpr.py",
+      "test-data/unit/check-inference-context.test"
+    ],
+    "source_issue_url": "https://github.com/python/mypy/issues/22514",
+    "fix_pr_url": "https://github.com/python/mypy/pull/22582"
+  },
+  {
+    "issue_id": "mypy-22513",
+    "query": "A regression reports a type error for a dictionary whose optional value type is a generic union of callables. The error disappears if the dictionary is non-optional, type variables are removed, or the union is removed. Preserve the exact return context during two-sided inference.",
+    "repository": "python/mypy",
+    "relevant_files": [
+      "mypy/checkexpr.py",
+      "test-data/unit/check-inference-context.test",
+      "test-data/unit/check-typevar-tuple.test"
+    ],
+    "source_issue_url": "https://github.com/python/mypy/issues/22513",
+    "fix_pr_url": "https://github.com/python/mypy/pull/22594"
+  },
+  {
+    "issue_id": "mypy-22446",
+    "query": "mypyc compiled subclasses leak the base class's overridden attribute default on every instantiation. The generated defaults setup stores the base default and overwrites it with the subclass default without releasing the first value. Avoid initializing the inherited default when the subclass overrides it or release it before replacement.",
+    "repository": "python/mypy",
+    "relevant_files": [
+      "mypyc/irbuild/classdef.py",
+      "mypyc/test-data/irbuild-classes.test",
+      "mypyc/test-data/run-multimodule.test"
+    ],
+    "source_issue_url": "https://github.com/python/mypy/issues/22446",
+    "fix_pr_url": "https://github.com/python/mypy/pull/22480"
+  },
+  {
+    "issue_id": "mypy-22424",
+    "query": "Running mypy with --pretty crashes with an internal IndexError on an EOF syntax error because the formatter reads a source line beyond the end of the file. Guard the line lookup so malformed input reports the syntax error without crashing.",
+    "repository": "python/mypy",
+    "relevant_files": ["mypy/errors.py", "mypy/test/testformatter.py"],
+    "source_issue_url": "https://github.com/python/mypy/issues/22424",
+    "fix_pr_url": "https://github.com/python/mypy/pull/22430"
+  },
+  {
+    "issue_id": "celery-10783",
+    "query": "A chain ending in a chord with a nested chord in its header can lose the errback after the chord is frozen. With task_allow_error_cb_on_chord_header enabled, nested chord failures can also invoke an errback twice. Preserve nested chord error callback linkage when freezing and avoid duplicate registration.",
+    "repository": "celery/celery",
+    "relevant_files": [
+      "celery/canvas.py",
+      "celery/backends/base.py",
+      "t/integration/test_canvas.py",
+      "t/unit/tasks/test_canvas.py"
+    ],
+    "source_issue_url": "https://github.com/celery/celery/issues/10783",
+    "fix_pr_url": "https://github.com/celery/celery/pull/10784"
+  },
+  {
+    "issue_id": "celery-11078",
+    "query": "In threads and gevent worker pools, a task revoked or expired while waiting for a worker slot still runs and finishes successfully. Re-check revocation or expiry when queued work starts, not only before handing it to the pool.",
+    "repository": "celery/celery",
+    "relevant_files": [
+      "celery/concurrency/base.py",
+      "celery/worker/request.py",
+      "t/smoke/tests/test_revoke_queued.py",
+      "t/unit/concurrency/test_concurrency.py",
+      "t/unit/worker/test_request.py"
+    ],
+    "source_issue_url": "https://github.com/celery/celery/issues/11078",
+    "fix_pr_url": "https://github.com/celery/celery/pull/11205"
+  },
+  {
+    "issue_id": "celery-11092",
+    "query": "A prefork Celery worker stopped with SIGQUIT performs a cold shutdown but never emits the worker_shutdown signal. Signal handlers that flush metrics or close connections therefore do not run. Emit the worker_shutdown signal during cold termination as well as warm stop.",
+    "repository": "celery/celery",
+    "relevant_files": [
+      "celery/worker/worker.py",
+      "t/smoke/tests/test_signals.py",
+      "t/unit/worker/test_worker.py"
+    ],
+    "source_issue_url": "https://github.com/celery/celery/issues/11092",
+    "fix_pr_url": "https://github.com/celery/celery/pull/11104"
+  }
+]

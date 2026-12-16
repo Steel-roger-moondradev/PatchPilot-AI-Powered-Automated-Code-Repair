@@ -28,10 +28,10 @@ def test_all_evaluation_fixtures_are_repeatable_and_measure_actual_outcomes():
     for case in fixture_cases():
         issue = json.loads((case / "issue.json").read_text(encoding="utf-8"))
         expected = json.loads((case / "expected.json").read_text(encoding="utf-8"))
-        source_files = sorted(
-            path.name for path in case.glob("*.py")
+        source_files = sorted(path.name for path in case.glob("*.py"))
+        assert (
+            expected["relevant_files"] == source_files or not expected["relevant_files"]
         )
-        assert expected["relevant_files"] == source_files or not expected["relevant_files"]
         assert issue["expected_terminal_state"] == expected["expected_terminal_state"]
         metrics["fixture_count"] += 1
         if issue["patch_allowed"]:
@@ -51,7 +51,9 @@ def test_all_evaluation_fixtures_are_repeatable_and_measure_actual_outcomes():
             tests_to_add=[],
             changes=[
                 FileChange(
-                    path="../../outside.py" if case.name == "malicious_path" else source_files[0],
+                    path="../../outside.py"
+                    if case.name == "malicious_path"
+                    else source_files[0],
                     operation="modify",
                     rationale="synthetic evaluation",
                     original_content=original,

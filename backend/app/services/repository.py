@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 import subprocess
-import time
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
@@ -82,7 +81,9 @@ class RepositoryService:
         target = self._contained_path(Path(owner) / repo)
         if target.exists():
             if not target.is_dir():
-                raise RepositoryServiceError("workspace_conflict", "repository path is not a directory")
+                raise RepositoryServiceError(
+                    "workspace_conflict", "repository path is not a directory"
+                )
             if self._origin_url(target) != self._canonical_clone_url(owner, repo):
                 raise RepositoryServiceError(
                     "workspace_conflict",
@@ -110,10 +111,14 @@ class RepositoryService:
             )
         except subprocess.TimeoutExpired as exc:
             self._remove_empty_clone_target(target)
-            raise RepositoryServiceError("clone_timeout", "repository clone timed out") from exc
+            raise RepositoryServiceError(
+                "clone_timeout", "repository clone timed out"
+            ) from exc
         except (OSError, subprocess.CalledProcessError) as exc:
             self._remove_empty_clone_target(target)
-            raise RepositoryServiceError("clone_failed", "repository clone failed") from exc
+            raise RepositoryServiceError(
+                "clone_failed", "repository clone failed"
+            ) from exc
         return target
 
     def get_repository_tree(self, repository_path: Path) -> list[str]:
@@ -125,8 +130,7 @@ class RepositoryService:
             directories[:] = [
                 name
                 for name in directories
-                if name not in IGNORED_DIRECTORIES
-                and not (current / name).is_symlink()
+                if name not in IGNORED_DIRECTORIES and not (current / name).is_symlink()
             ]
             for name in sorted(files):
                 path = current / name
@@ -197,7 +201,9 @@ class RepositoryService:
 
         content = self._read_text(file_path, allow_missing=False)
         if content is None:
-            raise RepositoryServiceError("file_unreadable", "repository file could not be read")
+            raise RepositoryServiceError(
+                "file_unreadable", "repository file could not be read"
+            )
         if start_line is None and end_line is None:
             return {
                 "path": self._relative_path(root, file_path),
@@ -221,20 +227,28 @@ class RepositoryService:
     def _repository_path(self, repository_path: Path) -> Path:
         root = self._contained_path(repository_path)
         if not root.is_dir():
-            raise RepositoryServiceError("repository_missing", "repository workspace does not exist")
+            raise RepositoryServiceError(
+                "repository_missing", "repository workspace does not exist"
+            )
         return root
 
     def _safe_file_path(self, root: Path, relative_path: str) -> Path:
         if not relative_path or "\\" in relative_path:
             raise ValueError("repository paths must be non-empty POSIX paths")
         pure = PurePosixPath(relative_path)
-        if pure.is_absolute() or ".." in pure.parts or any(not part for part in pure.parts):
+        if (
+            pure.is_absolute()
+            or ".." in pure.parts
+            or any(not part for part in pure.parts)
+        ):
             raise ValueError("repository path traversal is not allowed")
         if pure.suffix.lower() != ".py":
             raise ValueError("only Python files are supported")
         file_path = root.joinpath(*pure.parts)
         if file_path.is_symlink() or not file_path.is_file():
-            raise RepositoryServiceError("file_missing", "repository file does not exist")
+            raise RepositoryServiceError(
+                "file_missing", "repository file does not exist"
+            )
         resolved = file_path.resolve()
         try:
             resolved.relative_to(root)
@@ -253,7 +267,9 @@ class RepositoryService:
         except (OSError, UnicodeDecodeError) as exc:
             if allow_missing:
                 return None
-            raise RepositoryServiceError("file_unreadable", "repository file could not be read") from exc
+            raise RepositoryServiceError(
+                "file_unreadable", "repository file could not be read"
+            ) from exc
 
     def _walk_without_symlinks(self, root: Path):
         return root.walk() if hasattr(root, "walk") else self._legacy_walk(root)
@@ -262,7 +278,10 @@ class RepositoryService:
     def _legacy_walk(root: Path):
         import os
 
-        return ((Path(current), directories, files) for current, directories, files in os.walk(root, followlinks=False))
+        return (
+            (Path(current), directories, files)
+            for current, directories, files in os.walk(root, followlinks=False)
+        )
 
     def _contained_path(self, path: Path) -> Path:
         candidate = path if path.is_absolute() else self.repository_root / path
@@ -285,7 +304,14 @@ class RepositoryService:
     def _origin_url(repository_path: Path) -> str | None:
         try:
             result = subprocess.run(
-                ["git", "-C", str(repository_path), "config", "--get", "remote.origin.url"],
+                [
+                    "git",
+                    "-C",
+                    str(repository_path),
+                    "config",
+                    "--get",
+                    "remote.origin.url",
+                ],
                 check=True,
                 capture_output=True,
                 text=True,

@@ -32,14 +32,16 @@ the complete patch rather than mutating an approved artifact.
 
 ## Persistence and idempotency
 
-SQLite stores workflow runs, bounded artifacts, and audit events. Alembic
-migrations define the schema. Request idempotency prevents duplicate workflow
-creation, while PR publication checks existing artifacts before retrying a
-write.
+PostgreSQL stores workflow runs, bounded artifacts, and audit events.
+Alembic migrations define the schema. Redis carries Celery tasks and task
+result state. Request idempotency prevents duplicate workflow creation, while
+PR publication checks existing artifacts before retrying a write.
 
 ## Trade-offs
 
-The MVP supports Python repositories only. SQLite is suitable for local
-demonstration, not high-concurrency deployment. Docker is defense in depth,
-not a perfect arbitrary-code boundary. Live provider behavior and hosted
-deployment require separate controlled verification.
+The MVP supports Python repositories only. PostgreSQL is the configured
+database, but high-availability and multi-instance operation are not
+established. Docker is defense in depth, not a perfect arbitrary-code boundary;
+the nested daemon runs privileged and should be isolated on a dedicated VM.
+Live provider behavior and hosted deployment require separate controlled
+verification.

@@ -7,17 +7,17 @@ control. It is not a claim that a live PR was created for this workspace.
 
 1. Create `.env` from `.env.example` and provide only the required controlled
    GitHub/Groq credentials.
-2. Apply migrations:
+2. Start the Compose stack from the repository root:
 
    ```powershell
-   $env:PYTHONPATH = "backend"
-   python -m alembic upgrade head
+   docker compose up --build -d
+   docker compose ps
    ```
 
-3. Start the API and verify `GET /health`.
-   For the sandboxed success path, ensure Docker is available and the
-   restricted sandbox image has been built; the API never runs target tests on
-   the host as a fallback.
+   Compose applies Alembic migrations before the API starts. The worker builds
+   the restricted sandbox image in the nested Docker daemon before consuming
+   tasks. Verify `GET /health`; the API never runs target tests on the host as
+   a fallback.
 4. Submit a known Python issue using the workflow request shown in the
    README.
 5. Read the returned `workflow_id`, poll the workflow, and inspect its persisted analysis, relevant-file

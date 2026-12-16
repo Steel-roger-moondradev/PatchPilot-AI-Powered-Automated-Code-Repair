@@ -26,7 +26,9 @@ class PatchPilotState(TypedDict, total=False):
     diff: DiffResult | None
     sandbox_result: SandboxResult | None
     review: ReviewerResult | None
+    review_history: list[dict]
     workflow_id: str
     status: WorkflowStatus
     repair_attempts: int
     errors: list[str]
+    llm_usage: dict[str, int]
