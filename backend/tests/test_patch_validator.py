@@ -44,6 +44,8 @@ def test_valid_modification_and_creation(tmp_path: Path) -> None:
     assert modified.valid is True
     assert created.valid is True
     assert modified.patch_hash == proposal_hash(proposal())
+    assert len(modified.passed_checks) >= 7
+    assert any("original content matches" in check for check in modified.passed_checks)
     assert not (root / "src" / "new.py").exists()
 
 

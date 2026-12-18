@@ -21,8 +21,14 @@ type Workflow = {
   celery_task_status?: string;
   created_at?: string;
   updated_at?: string;
-  pull_request?: { url?: string; number?: number; branch?: string };
-  publication?: { url?: string; number?: number; branch?: string };
+  pull_request?: {
+    url?: string; number?: number; branch?: string;
+    base_branch?: string; base_sha?: string; commit_sha?: string;
+  };
+  publication?: {
+    url?: string; number?: number; branch?: string;
+    base_branch?: string; base_sha?: string; commit_sha?: string;
+  };
   status: Status;
   issue?: {
     owner: string;
@@ -31,6 +37,9 @@ type Workflow = {
     title: string;
     body: string;
     html_url: string;
+    state?: string;
+    labels?: string[];
+    comments?: string[];
   };
   analysis?: {
     summary: string;
@@ -66,7 +75,9 @@ type Workflow = {
     valid: boolean;
     errors: string[];
     validated_paths: string[];
+    passed_checks?: string[];
     patch_hash?: string;
+    issues?: { code: string; message: string; path?: string | null }[];
   };
   diff?: {
     diff_text: string;
@@ -81,6 +92,15 @@ type Workflow = {
     test_summary?: string;
     stdout?: string;
     stderr?: string;
+    duration_ms?: number;
+    execution_duration_ms?: number;
+    test_passed_count?: number;
+    test_failed_count?: number;
+    test_skipped_count?: number;
+    test_error_count?: number;
+    test_results?: { node_id: string; status: string }[];
+    generated_test_count?: number;
+    error?: string | null;
   };
   review?: {
     verdict: string;
@@ -90,6 +110,9 @@ type Workflow = {
     maintainability_notes: string[];
     test_coverage_notes: string[];
     evidence: string[];
+    confidence?: number;
+    risks?: string[];
+    recommendations?: string[];
   };
   human_decision?: {
     decision: "approved" | "rejected";
@@ -98,9 +121,28 @@ type Workflow = {
     decided_at: string;
   } | null;
   errors: string[];
+  no_op_reason?:
+    | "already_satisfied"
+    | "insufficient_evidence"
+    | "patch_not_generated"
+    | "empty_patch_proposal"
+    | string
+    | null;
+  no_op_message?: string | null;
   audit_events?: {
     event_type: string;
-    metadata: { stage?: string; status?: string; duration_ms?: number; retry_count?: number; node?: string; [key: string]: unknown };
+    metadata: {
+      stage?: string;
+      status?: string;
+      duration_ms?: number;
+      retry_count?: number;
+      node?: string;
+      errors?: string[];
+      error?: string;
+      reason?: string;
+      error_category?: string;
+      [key: string]: unknown;
+    };
     created_at?: string;
   }[];
 };
@@ -222,16 +264,10 @@ function App() {
     return () => window.clearInterval(timer);
   }, [workflow]);
 
-  const completedStages = useMemo(() => {
-    if (!workflow) return 0;
-    if (workflow.status === "pr_created") return 6;
-    if (workflow.review) return 5;
-    if (workflow.sandbox_result) return 4;
-    if (workflow.proposal) return 3;
-    if (workflow.relevant_files?.length) return 2;
-    if (workflow.analysis) return 1;
-    return 0;
-  }, [workflow]);
+  const completedStages = useMemo(
+    () => (workflow ? getCompletedStageCount(workflow) : 0),
+    [workflow],
+  );
 
   async function startWorkflow(event: FormEvent) {
     event.preventDefault();
@@ -273,7 +309,7 @@ function App() {
           }),
         },
       );
-      setWorkflow({
+      const fallback: Workflow = {
         ...workflow,
         status: "pr_created",
         human_decision: {
@@ -281,9 +317,30 @@ function App() {
           patch_hash: patchHash,
           decided_at: new Date().toISOString(),
         },
-        pull_request: { url: result.url, number: result.number, branch: result.branch },
-      });
-      setHistory((items) => items.map((item) => item.workflow_id === workflow.workflow_id ? { ...item, status: "pr_created", pull_request: { url: result.url, number: result.number, branch: result.branch } } : item));
+        pull_request: {
+          url: result.url,
+          number: result.number,
+          branch: result.branch,
+        },
+      };
+
+      // The API response confirms publication; GET reloads the durable record
+      // (decision, audit events and publication metadata) as the source of truth.
+      setWorkflow(fallback);
+      setHistory((items) =>
+        [fallback, ...items.filter((item) => item.workflow_id !== workflow.workflow_id)].slice(0, 12),
+      );
+      try {
+        const persisted = await api<Workflow>(
+          `/api/v1/workflows/${workflow.workflow_id}`,
+        );
+        setWorkflow(persisted);
+        setHistory((items) =>
+          [persisted, ...items.filter((item) => item.workflow_id !== persisted.workflow_id)].slice(0, 12),
+        );
+      } catch {
+        setError("Pull request was created, but the persisted workflow could not be refreshed. Use Refresh or reopen this workflow to reload its record.");
+      }
       setToast(`Pull request #${result.number} created`);
       window.setTimeout(() => setToast(""), 5000);
       window.open(result.url, "_blank", "noopener,noreferrer");
@@ -310,18 +367,58 @@ function App() {
           }),
         },
       );
-      setWorkflow({
+      const fallback: Workflow = {
         ...workflow,
         status: "rejected",
         human_decision: decision,
-      });
-      setHistory((items) => items.map((item) => item.workflow_id === workflow.workflow_id ? { ...item, status: "rejected" } : item));
+      };
+      setWorkflow(fallback);
+      setHistory((items) =>
+        [fallback, ...items.filter((item) => item.workflow_id !== workflow.workflow_id)].slice(0, 12),
+      );
+      try {
+        const persisted = await api<Workflow>(
+          `/api/v1/workflows/${workflow.workflow_id}`,
+        );
+        setWorkflow(persisted);
+        setHistory((items) =>
+          [persisted, ...items.filter((item) => item.workflow_id !== persisted.workflow_id)].slice(0, 12),
+        );
+      } catch {
+        setError("Patch rejection was recorded, but the persisted workflow could not be refreshed. Reopen this workflow to reload its record.");
+      }
       setToast("Patch rejected; no pull request was published");
       window.setTimeout(() => setToast(""), 5000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Rejection failed.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function refreshWorkflow() {
+    if (!workflow) return;
+
+    try {
+      const refreshed = await api<Workflow>(
+        `/api/v1/workflows/${workflow.workflow_id}`,
+      );
+      setWorkflow(refreshed);
+      setHistory((items) =>
+        [
+          refreshed,
+          ...items.filter(
+            (item) => item.workflow_id !== refreshed.workflow_id,
+          ),
+        ].slice(0, 12),
+      );
+      setError("");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to refresh workflow.",
+      );
     }
   }
 
@@ -438,6 +535,7 @@ function App() {
             setActiveTab={setActiveTab}
             approve={approve}
             reject={reject}
+            refreshWorkflow={refreshWorkflow}
             busy={busy}
           />
         ) : (
@@ -477,6 +575,7 @@ function WorkflowView({
   setActiveTab,
   approve,
   reject,
+  refreshWorkflow,
   busy,
 }: {
   workflow: Workflow;
@@ -485,6 +584,7 @@ function WorkflowView({
   setActiveTab: (tab: "overview" | "diff" | "evidence") => void;
   approve: () => void;
   reject: () => void;
+  refreshWorkflow: () => Promise<void>;
   busy: boolean;
 }) {
   const reviewAvailable =
@@ -549,7 +649,68 @@ function WorkflowView({
         <div><span>CELERY TASK</span><strong>{workflow.celery_task_status || (workflow.celery_task_id ? "Status unavailable" : "Not queued")}</strong></div>
         <div><span>TASK ID</span><code>{workflow.celery_task_id || "—"}</code></div>
         <div><span>LAST UPDATE</span><strong>{workflow.updated_at ? new Date(workflow.updated_at).toLocaleString() : "—"}</strong></div>
+        <button
+          className="refresh-workflow-button"
+          type="button"
+          disabled={busy}
+          onClick={refreshWorkflow}
+        >
+          Refresh record
+        </button>
       </div>
+      {workflow.status === "failed" && (
+        <section className="failure-panel" aria-live="polite">
+          <div className="failure-heading">
+            <div>
+              <strong>Workflow failed</strong>
+              <p>Recorded failure details for this execution.</p>
+            </div>
+            <span>{workflow.errors?.length || 0} error(s)</span>
+          </div>
+          {workflow.errors?.length ? (
+            <ol className="failure-list">
+              {workflow.errors.map((message, index) => (
+                <li key={`${index}-${message}`}>{message}</li>
+              ))}
+            </ol>
+          ) : (
+            <p className="failure-empty">
+              No application error message was persisted. Check the worker logs
+              using the task ID shown above.
+            </p>
+          )}
+          {(workflow.audit_events || [])
+            .filter((event) => ["stage_failed", "workflow_failed", "worker_failed"].includes(event.event_type))
+            .map((event, index) => (
+              <div className="failure-diagnostic" key={`${event.event_type}-${event.created_at || index}`}>
+                <strong>{String(event.metadata.stage || event.metadata.node || event.event_type).replaceAll("_", " ")}</strong>
+                {typeof event.metadata.error_category === "string" && (
+                  <span>Category: {event.metadata.error_category}</span>
+                )}
+                {typeof event.metadata.retry_count === "number" && (
+                  <span>Retry count: {event.metadata.retry_count}</span>
+                )}
+                {typeof event.metadata.duration_ms === "number" && (
+                  <span>Duration: {formatDuration(event.metadata.duration_ms)}</span>
+                )}
+              </div>
+            ))}
+          <details className="failure-audit">
+            <summary>Show raw failure audit events</summary>
+            <pre>
+              {JSON.stringify(
+                (workflow.audit_events || []).filter((event) =>
+                  ["stage_failed", "workflow_failed", "worker_failed"].includes(
+                    event.event_type,
+                  ),
+                ),
+                null,
+                2,
+              )}
+            </pre>
+          </details>
+        </section>
+      )}
       <div className="tabs">
         <button
           className={activeTab === "overview" ? "active" : ""}
@@ -577,13 +738,49 @@ function WorkflowView({
       {activeTab === "diff" && <DiffView workflow={workflow} />}
       {activeTab === "evidence" && <EvidenceView workflow={workflow} />}
       {workflow.status === "needs_human_review" && !workflow.proposal && (
-        <div className="error-banner review-required-note">
-          <strong>Clarification required</strong>
-          <span>
-            This issue needs human clarification before a patch can be
-            generated. No patch is available to approve or publish.
-          </span>
-        </div>
+        workflow.no_op_reason ? (
+          <section className="failure-panel review-required-note" aria-live="polite">
+            <div className="failure-heading">
+              <div>
+                <strong>
+                  {workflow.no_op_reason === "already_satisfied"
+                    ? "Issue may already be resolved"
+                    : workflow.no_op_reason === "insufficient_evidence"
+                      ? "Unable to verify whether the issue is resolved"
+                      : workflow.no_op_reason === "patch_not_generated"
+                        ? "Patch could not be generated"
+                        : "No patch generated — issue may already be resolved"}
+                </strong>
+                <p>PatchPilot did not produce a patch for this workflow.</p>
+              </div>
+              <span>Human verification required</span>
+            </div>
+            <p>
+              {workflow.no_op_message ||
+                (workflow.no_op_reason === "already_satisfied"
+                  ? "The available repository evidence suggests that the current implementation may already satisfy the acceptance criteria."
+                  : workflow.no_op_reason === "insufficient_evidence"
+                    ? "PatchPilot could not gather enough reliable source evidence to determine whether the issue is already resolved."
+                    : workflow.no_op_reason === "patch_not_generated"
+                      ? "The model did not produce a valid source change. The issue may still require a fix."
+                      : "The model returned an empty patch. The issue may already be resolved, or the model may not have identified the required change.")}
+            </p>
+            <p>
+              Verify the current implementation against the issue's acceptance
+              criteria. This result is not proof that the issue is resolved.
+              No patch was validated, no sandbox run was performed, and no
+              pull request was created.
+            </p>
+          </section>
+        ) : (
+          <div className="error-banner review-required-note">
+            <strong>Clarification required</strong>
+            <span>
+              This issue needs human clarification before a patch can be
+              generated. No patch is available to approve or publish.
+            </span>
+          </div>
+        )
       )}
       {reviewAvailable && (
         <div className="approval-bar">
@@ -625,6 +822,45 @@ function WorkflowView({
   );
 }
 
+function stageIndexFromAuditEvent(event: NonNullable<Workflow["audit_events"]>[number]): number {
+  if (event.event_type !== "stage_completed") return -1;
+  const raw = `${event.metadata.stage || ""} ${event.metadata.node || ""}`
+    .toLowerCase()
+    .replaceAll("-", "_");
+
+  if (/publish|pull_request|create_pr/.test(raw)) return 5;
+  if (/review/.test(raw)) return 4;
+  if (/sandbox|test/.test(raw)) return 3;
+  if (/proposal|patch_node|patch_generation/.test(raw)) return 2;
+  if (/retriev|evidence|search|index/.test(raw)) return 1;
+  if (/analysis|analyst|issue/.test(raw)) return 0;
+  return -1;
+}
+
+function getCompletedStageCount(workflow: Workflow): number {
+  // Artifacts remain a fallback because older workflow records may not contain
+  // stage audit events for every node.
+  const completed = new Set<number>();
+  (workflow.audit_events || []).forEach((event) => {
+    const index = stageIndexFromAuditEvent(event);
+    if (index >= 0) completed.add(index);
+  });
+
+  if (workflow.analysis) completed.add(0);
+  if (workflow.relevant_files?.length) completed.add(1);
+  if (workflow.proposal) completed.add(2);
+  if (workflow.sandbox_result) completed.add(3);
+  if (workflow.review) completed.add(4);
+  if (workflow.status === "pr_created" || workflow.pull_request || workflow.publication) {
+    completed.add(5);
+  }
+
+  // The rail is sequential: do not mark later stages complete across a gap.
+  let count = 0;
+  while (completed.has(count) && count < stages.length) count += 1;
+  return count;
+}
+
 function StatusPill({ status }: { status: Status }) {
   return (
     <span className={`status-pill ${status}`}>
@@ -634,7 +870,59 @@ function StatusPill({ status }: { status: Status }) {
   );
 }
 
+function formatDuration(milliseconds: number): string {
+  if (!Number.isFinite(milliseconds) || milliseconds < 0) return "—";
+  if (milliseconds < 1000) return `${Math.round(milliseconds)} ms`;
+  return `${(milliseconds / 1000).toFixed(2)} s`;
+}
+
+const validationExplanations: Record<string, string> = {
+  INVALID_PATH: "The path is not a valid repository-relative Python file path.",
+  PATH_TRAVERSAL: "The path attempts to leave the repository using traversal segments.",
+  SYMLINK_NOT_ALLOWED: "The target path contains a symbolic link; validation blocks symlink redirection.",
+  OUTSIDE_REPOSITORY: "The resolved target is outside the repository root.",
+  PROTECTED_PATH: "The target is a protected test, configuration, or project-control file.",
+  DUPLICATE_PATH: "The same file appears more than once in the proposed changes.",
+  INVALID_OPERATION: "The operation is inconsistent with the target or its supplied original content.",
+  SOURCE_MISMATCH: "The supplied original content does not exactly match the current repository file.",
+  TARGET_MISSING: "A modification was requested for a file that does not exist.",
+  TARGET_EXISTS: "A creation was requested, but the target already exists.",
+  INVALID_ENCODING: "The content cannot be decoded or encoded as valid UTF-8.",
+  FILE_TOO_LARGE: "The file exceeds the configured per-file size limit.",
+  PATCH_TOO_LARGE: "The combined original and updated content exceeds the configured patch size limit.",
+  TOO_MANY_FILES: "The proposal exceeds the configured maximum number of changed files.",
+  PYTHON_SYNTAX_ERROR: "The updated source could not be parsed by Python's AST parser.",
+  HASH_MISMATCH: "The proposal hash differs from the expected hash; the patch may have changed since approval or validation.",
+  REPOSITORY_INVALID: "The repository root is missing, inaccessible, or not a directory.",
+  IO_ERROR: "The validator could not safely read the target file.",
+};
+
+function validationReason(code: string): string {
+  return validationExplanations[code] || "The deterministic validator rejected this condition.";
+}
+
+function confidenceLabel(value?: number): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "Not supplied";
+  return `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
+}
+
 function Overview({ workflow }: { workflow: Workflow }) {
+  const stageEvents = (workflow.audit_events || []).filter(
+    (event) =>
+      ["stage_completed", "stage_failed"].includes(event.event_type) &&
+      typeof event.metadata.duration_ms === "number",
+  );
+  const totalStageDuration = stageEvents.reduce(
+    (total, event) => total + Number(event.metadata.duration_ms || 0),
+    0,
+  );
+  const hasRetrievalScores = (workflow.relevant_files || []).some(
+    (file) =>
+      file.keyword_score !== undefined ||
+      file.semantic_score !== undefined ||
+      file.relevance_score !== undefined ||
+      file.score !== undefined,
+  );
   return (
     <div className="overview-grid">
       <article className="panel analysis-panel">
@@ -656,8 +944,29 @@ function Overview({ workflow }: { workflow: Workflow }) {
           </div>
         )}
       </article>
+      <article className="panel issue-meta-panel">
+        <PanelTitle label="GITHUB ISSUE" index="02" />
+        <div className="issue-meta-title">
+          <strong>#{workflow.issue?.issue_number ?? workflow.issue_number ?? "—"} {workflow.issue?.title || "Issue details unavailable"}</strong>
+          {workflow.issue?.html_url && (
+            <a href={workflow.issue.html_url} target="_blank" rel="noreferrer">
+              Open issue <Icon name="external" />
+            </a>
+          )}
+        </div>
+        <div className="issue-meta-facts">
+          <span>REPOSITORY <strong>{workflow.issue?.owner}/{workflow.issue?.repo || workflow.repo || "—"}</strong></span>
+          <span>STATE <strong>{workflow.issue?.state || "—"}</strong></span>
+        </div>
+        {!!workflow.issue?.labels?.length && (
+          <div className="issue-labels">
+            {workflow.issue.labels.map((label) => <span key={label}>{label}</span>)}
+          </div>
+        )}
+        <p>{workflow.issue?.body?.trim() || "No issue description was provided."}</p>
+      </article>
       <article className="panel metrics-panel">
-        <PanelTitle label="RUN METRICS" index="02" />
+        <PanelTitle label="RUN METRICS" index="03" />
         <div className="metrics">
           <Metric
             value={workflow.validation?.valid ? "PASS" : "—"}
@@ -688,13 +997,18 @@ function Overview({ workflow }: { workflow: Workflow }) {
             <strong>DETERMINISTIC VALIDATION</strong>
             <p>
               {workflow.validation.valid
-                ? "All patch checks passed."
-                : "Validation failed."}
+                ? `Passed: ${workflow.validation.validated_paths.length} file(s) satisfied the deterministic validation rules.`
+                : `Blocked: ${(workflow.validation.issues || []).length || workflow.validation.errors.length} validation condition(s) failed. A rejected patch cannot proceed to approval or publication.`}
             </p>
-            {workflow.validation.errors.map((item, index) => (
-              <p className="concern" key={index}>
-                {item}
-              </p>
+            {(workflow.validation.passed_checks || []).map((check, index) => (
+              <p className="validation-pass-detail" key={`pass-${index}`}>✓ {check}</p>
+            ))}
+            {(workflow.validation.issues || []).map((issue, index) => (
+              <div className="validation-explanation" key={`${issue.code}-${index}`}>
+                <strong>{issue.code.replaceAll("_", " ")}</strong>
+                <span>{issue.path ? `${issue.path} — ` : ""}{issue.message}</span>
+                <small>{validationReason(issue.code)}</small>
+              </div>
             ))}
             {workflow.validation.validated_paths.map((path) => (
               <code key={path}>{path}</code>
@@ -710,7 +1024,11 @@ function Overview({ workflow }: { workflow: Workflow }) {
         </div>
       </article>
       <article className="panel files-panel">
-        <PanelTitle label="FILES IN SCOPE" index="03" />
+        <PanelTitle label="RETRIEVAL DIAGNOSTICS" index="04" />
+        <div className="retrieval-summary">
+          <strong>{workflow.relevant_files?.length || 0} files retrieved</strong>
+          <span>{hasRetrievalScores ? "Hybrid ranking scores available" : "Ranking scores not recorded for all retrieved files"}</span>
+        </div>
         <div className="file-list">
           {(workflow.relevant_files || []).map((file) => (
             <div className="file-row" key={file.path}>
@@ -735,34 +1053,75 @@ function Overview({ workflow }: { workflow: Workflow }) {
         </div>
       </article>
       <article className="panel timeline-panel">
-        <PanelTitle label="EXECUTION TIMELINE" index="04" />
+        <PanelTitle label="EXECUTION TIMELINE" index="05" />
         {(workflow.audit_events || []).length ? (
           <ol className="timeline-list">
             {(workflow.audit_events || []).map((event, index) => (
               <li key={`${event.event_type}-${event.created_at || index}`}>
                 <span className="timeline-dot" />
-                <div><strong>{event.event_type.replaceAll("_", " ")}</strong>
-                  <small>{event.metadata.stage ? String(event.metadata.stage).replaceAll("_", " ") : String(event.metadata.node || event.metadata.status || "")}</small>
+                <div>
+                  <strong>{event.event_type.replaceAll("_", " ")}</strong>
+                  <small>
+                    {event.metadata.stage
+                      ? String(event.metadata.stage).replaceAll("_", " ")
+                      : String(event.metadata.node || event.metadata.status || "")}
+                  </small>
+                  {Array.isArray(event.metadata.errors) &&
+                    event.metadata.errors.map((message, errorIndex) => (
+                      <small className="timeline-error" key={errorIndex}>
+                        {String(message)}
+                      </small>
+                    ))}
+                  {typeof event.metadata.error === "string" && (
+                    <small className="timeline-error">{event.metadata.error}</small>
+                  )}
+                  {typeof event.metadata.reason === "string" && (
+                    <small className="timeline-error">{event.metadata.reason}</small>
+                  )}
                 </div>
-                <time>{event.created_at ? new Date(event.created_at).toLocaleTimeString() : ""}</time>
+                <time>
+                  {event.created_at ? new Date(event.created_at).toLocaleTimeString() : ""}
+                  {typeof event.metadata.duration_ms === "number" && (
+                    <small className="stage-duration">{formatDuration(event.metadata.duration_ms)}</small>
+                  )}
+                </time>
               </li>
             ))}
           </ol>
         ) : <p>No stage events have been recorded yet.</p>}
       </article>
       <article className="panel llm-panel">
-        <PanelTitle label="LLM / PERFORMANCE" index="05" />
-        <p>Provider token usage and per-stage LLM latency are not currently persisted by this workflow. Values are intentionally not estimated.</p>
-        <div className="metric-note">Usage telemetry: NOT AVAILABLE</div>
+        <PanelTitle label="STAGE PERFORMANCE" index="06" />
+        <div className="stage-performance-total">
+          <strong>{formatDuration(totalStageDuration)}</strong>
+          <span>RECORDED NODE EXECUTION TIME</span>
+        </div>
+        {stageEvents.length ? stageEvents.map((event, index) => (
+          <div className="stage-performance-row" key={`${event.metadata.stage || "stage"}-${index}`}>
+            <span>{String(event.metadata.stage || "workflow stage").replaceAll("_", " ")}</span>
+            <strong>{formatDuration(Number(event.metadata.duration_ms || 0))}</strong>
+          </div>
+        )) : <p>Stage durations will appear after the next workflow run with the updated worker.</p>}
+        <div className="metric-note">Durations are recorded by the workflow worker; LLM-specific latency is not included.</div>
       </article>
-      {(workflow.pull_request?.url || workflow.publication?.url) && (
-        <article className="panel pr-panel">
-          <PanelTitle label="PUBLISHED PULL REQUEST" index="06" />
-          <a href={workflow.pull_request?.url || workflow.publication?.url} target="_blank" rel="noreferrer">
-            Open GitHub PR #{workflow.pull_request?.number || workflow.publication?.number || ""}
-          </a>
-        </article>
-      )}
+      {(workflow.pull_request?.url || workflow.publication?.url) && (() => {
+        const pr = workflow.pull_request || workflow.publication || {};
+        return (
+          <article className="panel pr-panel">
+            <PanelTitle label="PUBLISHED PULL REQUEST" index="07" />
+            <a href={pr.url} target="_blank" rel="noreferrer">
+              {`#${pr.number ?? "—"} · ${workflow.issue?.owner || workflow.owner || "unknown"}/${workflow.issue?.repo || workflow.repo || "repository"}`}
+              <Icon name="external" />
+            </a>
+            <div className="pr-metadata-grid">
+              <div><span>HEAD BRANCH</span><code>{pr.branch || "—"}</code></div>
+              <div><span>BASE BRANCH</span><code>{pr.base_branch || "Not recorded"}</code></div>
+              <div><span>COMMIT</span><code>{pr.commit_sha || "Not recorded"}</code></div>
+              <div><span>BASE SHA</span><code>{pr.base_sha || "Not recorded"}</code></div>
+            </div>
+          </article>
+        );
+      })()}
     </div>
   );
 }
@@ -793,9 +1152,43 @@ function Metric({
   );
 }
 function DiffView({ workflow }: { workflow: Workflow }) {
+  const diffText = workflow.diff?.diff_text || "";
+  async function copyDiff() {
+    if (!diffText) return;
+    try {
+      await navigator.clipboard.writeText(diffText);
+    } catch {
+      const temporary = document.createElement("textarea");
+      temporary.value = diffText;
+      temporary.style.position = "fixed";
+      temporary.style.opacity = "0";
+      document.body.appendChild(temporary);
+      temporary.select();
+      document.execCommand("copy");
+      temporary.remove();
+    }
+  }
+  function downloadDiff() {
+    if (!diffText) return;
+    const blob = new Blob([diffText], { type: "text/x-diff;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `patchpilot-${workflow.workflow_id}.patch`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
   return (
     <div className="panel diff-panel">
-      <PanelTitle label="PROPOSED PATCH" index="01" />
+      <div className="diff-heading-row">
+        <PanelTitle label="PROPOSED PATCH" index="01" />
+        <div className="diff-actions">
+          <button type="button" onClick={copyDiff} disabled={!diffText}>Copy diff</button>
+          <button type="button" onClick={downloadDiff} disabled={!diffText}>Download .patch</button>
+        </div>
+      </div>
       <div className="diff-meta">
         <span>
           {workflow.diff?.changed_files?.join(", ") ||
@@ -832,78 +1225,144 @@ function DiffView({ workflow }: { workflow: Workflow }) {
   );
 }
 function EvidenceView({ workflow }: { workflow: Workflow }) {
+  const sandbox = workflow.sandbox_result;
+  const validation = workflow.validation;
+  const testResults = sandbox?.test_results || [];
   return (
     <div className="evidence-grid">
-      <article className="panel">
-        <PanelTitle label="SANDBOX RESULT" index="01" />
+      <article className="panel sandbox-panel">
+        <PanelTitle label="SANDBOX TEST REPORT" index="01" />
         <div className="evidence-status">
-          <span
-            className={
-              workflow.sandbox_result?.status === "passed" ? "pass-dot" : ""
-            }
-          />
-          {workflow.sandbox_result?.status || "Pending"}
+          <span className={sandbox?.status === "passed" ? "pass-dot" : ""} />
+          {sandbox?.status || "Pending"}
         </div>
-        <pre>
-          {workflow.sandbox_result?.test_summary ||
-            "Awaiting isolated test execution."}
-          {workflow.sandbox_result?.exit_code !== undefined
-            ? `\nExit code: ${workflow.sandbox_result.exit_code}`
-            : ""}
-          {workflow.sandbox_result?.stdout
-            ? `\n\nSTDOUT\n${workflow.sandbox_result.stdout}`
-            : ""}
-          {workflow.sandbox_result?.stderr
-            ? `\n\nSTDERR\n${workflow.sandbox_result.stderr}`
-            : ""}
-        </pre>
+        {sandbox && (
+          <div className="test-count-grid">
+            <div><strong>{sandbox.test_passed_count ?? 0}</strong><span>PASSED</span></div>
+            <div><strong>{sandbox.test_failed_count ?? 0}</strong><span>FAILED</span></div>
+            <div><strong>{sandbox.test_skipped_count ?? 0}</strong><span>SKIPPED</span></div>
+            <div><strong>{sandbox.test_error_count ?? 0}</strong><span>ERRORS</span></div>
+          </div>
+        )}
+        <div className="sandbox-facts">
+          <span>Exit code <strong>{sandbox?.exit_code ?? "—"}</strong></span>
+          <span>Duration <strong>{formatDuration(sandbox?.execution_duration_ms ?? sandbox?.duration_ms ?? 0)}</strong></span>
+          <span>Generated tests <strong>{sandbox?.generated_test_count ?? 0}</strong></span>
+        </div>
+        {testResults.length > 0 && (
+          <div className="test-case-list">
+            <strong>INDIVIDUAL TEST RESULTS</strong>
+            {testResults.map((test, index) => (
+              <div className="test-case-row" key={`${test.node_id}-${index}`}>
+                <code>{test.node_id}</code>
+                <span className={`test-result ${test.status}`}>{test.status}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        <details className="sandbox-output" open={Boolean(sandbox?.test_failed_count || sandbox?.test_error_count)}>
+          <summary>Execution output and logs</summary>
+          <pre>
+            {sandbox?.test_summary || "Awaiting isolated test execution."}
+            {sandbox?.stdout ? `\n\nSTDOUT\n${sandbox.stdout}` : ""}
+            {sandbox?.stderr ? `\n\nSTDERR\n${sandbox.stderr}` : ""}
+            {sandbox?.error ? `\n\nERROR\n${sandbox.error}` : ""}
+          </pre>
+        </details>
       </article>
-      <article className="panel">
-        <PanelTitle label="REVIEWER NOTES" index="02" />
+      <article className="panel validation-panel">
+        <PanelTitle label="DETERMINISTIC VALIDATION" index="02" />
+        <div className="evidence-status">
+          <span className={validation?.valid ? "pass-dot" : ""} />
+          {validation ? (validation.valid ? "passed" : "failed") : "Pending"}
+        </div>
+        {validation ? (
+          <>
+            <div className="validation-check-row">
+              <span>Patch validation</span>
+              <strong className={validation.valid ? "check-good" : "check-bad"}>{validation.valid ? "PASSED" : "FAILED"}</strong>
+            </div>
+            <div className="validation-check-row">
+              <span>Validated files</span>
+              <strong>{validation.validated_paths?.length || 0}</strong>
+            </div>
+            <div className="validation-check-row">
+              <span>Validation issues</span>
+              <strong>{validation.issues?.length || validation.errors?.length || 0}</strong>
+            </div>
+            {(validation.passed_checks || []).map((check, index) => (
+              <div className="validation-pass-detail" key={`check-${index}`}>✓ {check}</div>
+            ))}
+            {validation.validated_paths?.map((path) => (
+              <div className="validated-path" key={path}><span>✓</span><code>{path}</code></div>
+            ))}
+            {(validation.issues || []).map((issue, index) => (
+              <div className="validation-issue" key={`${issue.code}-${index}`}>
+                <strong>{issue.code}</strong>
+                <span>{issue.path ? `${issue.path}: ` : ""}{issue.message}</span>
+              </div>
+            ))}
+            {(validation.errors || []).map((message, index) => (
+              <p className="concern" key={`validation-error-${index}`}>{message}</p>
+            ))}
+            {validation.patch_hash && (
+              <div className="hash">
+                <span>VALIDATED PATCH HASH</span>
+                <code>{validation.patch_hash}</code>
+              </div>
+            )}
+          </>
+        ) : <p>Deterministic validation details will appear when patch validation runs.</p>}
+      </article>
+      <article className="panel reviewer-panel">
+        <PanelTitle label="AI REVIEW FINDINGS" index="03" />
         <p className="review-copy">
-          {workflow.review?.summary ||
-            "The reviewer will summarize correctness, security, and maintainability evidence here."}
+          {workflow.review?.summary || "The reviewer will summarize correctness, security, and maintainability evidence here."}
         </p>
         {workflow.review && (
           <div className="review-details">
-            <strong>
-              VERDICT:{" "}
-              {workflow.review.verdict.replaceAll("_", " ").toUpperCase()}
-            </strong>
-            {[
-              ...(workflow.review.correctness_concerns || []),
-              ...(workflow.review.security_concerns || []),
-            ].map((item, index) => (
-              <p className="concern" key={`c-${index}`}>
-                {item}
-              </p>
-            ))}
-            {(workflow.review.maintainability_notes || []).map(
-              (item, index) => (
-                <p key={`m-${index}`}>{item}</p>
-              ),
+            <div className={`review-verdict ${workflow.review.verdict}`}>
+              <strong>VERDICT: {workflow.review.verdict.replaceAll("_", " ").toUpperCase()}</strong>
+              <span>Confidence: {confidenceLabel(workflow.review.confidence)}</span>
+            </div>
+            {!!workflow.review.risks?.length && (
+              <div className="review-section">
+                <strong>AI-IDENTIFIED RISKS</strong>
+                {workflow.review.risks.map((item, index) => <p className="review-risk" key={index}>{item}</p>)}
+              </div>
             )}
-            {(workflow.review.test_coverage_notes || []).map((item, index) => (
-              <p key={`t-${index}`}>{item}</p>
+            {!!workflow.proposal?.risks?.length && (
+              <div className="review-section">
+                <strong>PROPOSAL-DECLARED RISKS</strong>
+                {workflow.proposal.risks.map((item, index) => <p className="review-risk" key={`proposal-risk-${index}`}>{item}</p>)}
+              </div>
+            )}
+            {!!workflow.review.recommendations?.length && (
+              <div className="review-section">
+                <strong>RECOMMENDATIONS</strong>
+                {workflow.review.recommendations.map((item, index) => <p className="review-recommendation" key={index}>{item}</p>)}
+              </div>
+            )}
+            {[
+              ...(workflow.review.correctness_concerns || []).map((item) => ({ group: "Correctness", item })),
+              ...(workflow.review.security_concerns || []).map((item) => ({ group: "Security", item })),
+              ...(workflow.review.maintainability_notes || []).map((item) => ({ group: "Maintainability", item })),
+              ...(workflow.review.test_coverage_notes || []).map((item) => ({ group: "Test coverage", item })),
+            ].map(({ group, item }, index) => (
+              <div className="review-finding" key={`${group}-${index}`}>
+                <span>{group}</span><p>{item}</p>
+              </div>
             ))}
             {(workflow.review.evidence || []).map((item, index) => (
-              <p className="evidence-item" key={`e-${index}`}>
-                {item}
-              </p>
+              <p className="evidence-item" key={`e-${index}`}>{item}</p>
             ))}
           </div>
         )}
         {workflow.human_decision && (
-          <div className="hash">
-            <span>HUMAN DECISION</span>
-            <strong>{workflow.human_decision.decision.toUpperCase()}</strong>
-          </div>
+          <div className="hash"><span>HUMAN DECISION</span><strong>{workflow.human_decision.decision.toUpperCase()}</strong></div>
         )}
         {workflow.validation?.patch_hash && (
-          <div className="hash">
-            <span>PATCH HASH</span>
-            <code>{workflow.validation.patch_hash}</code>
-          </div>
+          <div className="hash"><span>PATCH HASH</span><code>{workflow.validation.patch_hash}</code></div>
         )}
       </article>
     </div>

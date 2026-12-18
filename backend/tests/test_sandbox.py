@@ -93,7 +93,7 @@ def test_passed_run_uses_fixed_restricted_command_and_cleans_workspace(tmp_path)
     assert "--memory-swap" in runner.arguments
     assert "docker.sock" not in " ".join(runner.arguments)
     assert "GROQ_API_KEY" not in " ".join(runner.arguments)
-    assert runner.arguments[-5:] == ["-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    assert runner.arguments[-5:] == ["-m", "pytest", "-v", "-p", "no:cacheprovider"]
 
 
 def test_failed_run_preserves_exit_code_and_output(tmp_path):
@@ -294,4 +294,48 @@ def test_empty_generated_tests_keep_existing_behavior(tmp_path):
     assert result.status == "passed"
     assert result.generated_test_count == 0
     assert result.generated_tests_executed is False
-    assert runner.arguments[-5:] == ["-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    assert runner.arguments[-5:] == ["-m", "pytest", "-v", "-p", "no:cacheprovider"]
+
+
+
+def test_verbose_pytest_output_is_parsed_into_individual_results(tmp_path):
+    output = (
+        "tests/test_math.py::test_add PASSED [ 33%]\n"
+        "tests/test_math.py::test_divide FAILED [ 66%]\n"
+        "tests/test_math.py::test_zero SKIPPED [100%]\n"
+        "========================= 1 failed, 1 passed, 1 skipped in 0.12s =========================\n"
+    )
+    runner = FakeRunner(subprocess.CompletedProcess([], 1, output, ""))
+    result = service(tmp_path, runner).execute(repository(tmp_path), proposal())
+
+    assert result.test_passed_count == 1
+    assert result.test_failed_count == 1
+    assert result.test_skipped_count == 1
+    assert [item.status for item in result.test_results] == [
+        "passed",
+        "failed",
+        "skipped",
+    ]
+    assert result.test_results[1].node_id == "tests/test_math.py::test_divide"
+
+
+
+def test_verbose_pytest_output_is_parsed_into_individual_results(tmp_path):
+    output = (
+        "tests/test_math.py::test_add PASSED [ 33%]\n"
+        "tests/test_math.py::test_divide FAILED [ 66%]\n"
+        "tests/test_math.py::test_zero SKIPPED [100%]\n"
+        "========================= 1 failed, 1 passed, 1 skipped in 0.12s =========================\n"
+    )
+    runner = FakeRunner(subprocess.CompletedProcess([], 1, output, ""))
+    result = service(tmp_path, runner).execute(repository(tmp_path), proposal())
+
+    assert result.test_passed_count == 1
+    assert result.test_failed_count == 1
+    assert result.test_skipped_count == 1
+    assert [item.status for item in result.test_results] == [
+        "passed",
+        "failed",
+        "skipped",
+    ]
+    assert result.test_results[1].node_id == "tests/test_math.py::test_divide"

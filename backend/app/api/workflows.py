@@ -1,22 +1,22 @@
 """Workflow API routes."""
 
 from uuid import uuid4
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from app.config import Settings, get_settings
 from app.schemas.workflow import WorkflowRequest, WorkflowResponse, WorkflowStatus
-from app.services.github import parse_issue_url
-from app.services.persistence import PersistenceError, PersistenceService
-from app.services.github import GitHubServiceError
+from app.services.github import GitHubServiceError, parse_issue_url
 from app.services.llm import GroqLLMAdapter
-from app.tools.registry import ToolRegistry, build_repository_tool_registry
+from app.services.persistence import PersistenceError, PersistenceService
 from app.services.pull_requests import (
     ApprovalRequest,
     GitHubPullRequestWriter,
     PullRequestResult,
     PullRequestService,
 )
+from app.tools.registry import ToolRegistry, build_repository_tool_registry
 
 router = APIRouter(prefix="/api/v1/workflows", tags=["workflows"])
 
@@ -54,6 +54,66 @@ def get_pull_request_service(
         writer=GitHubPullRequestWriter(settings),
         settings=settings,
     )
+
+
+def _extract_workflow_errors(audit_events: list[dict[str, Any]]) -> list[str]:
+    """Build user-visible failure messages from persisted audit events.
+
+    Only application error messages are returned; raw tracebacks and arbitrary
+    exception representations are deliberately not exposed by this endpoint.
+    """
+
+    errors: list[str] = []
+
+    for event in audit_events:
+        event_type = event.get("event_type")
+        metadata = event.get("metadata") or {}
+
+        if event_type == "stage_failed":
+            stage = str(metadata.get("stage") or metadata.get("node") or "unknown stage")
+            messages = metadata.get("errors") or metadata.get("error")
+            if isinstance(messages, str):
+                messages = [messages]
+            if isinstance(messages, list):
+                errors.extend(
+                    f"{stage}: {str(message)[:1000]}"
+                    for message in messages[:10]
+                    if message
+                )
+            else:
+                errors.append(f"{stage}: stage failed. Check the execution logs.")
+
+        elif event_type == "workflow_failed":
+            messages = metadata.get("errors") or []
+            if isinstance(messages, str):
+                messages = [messages]
+            if isinstance(messages, list):
+                errors.extend(str(message)[:1000] for message in messages[:10] if message)
+
+        elif event_type == "worker_failed":
+            reason = metadata.get("reason")
+            if reason:
+                errors.append(f"Worker: {str(reason)[:1000]}")
+
+    # Preserve order while removing repeated messages from stage and workflow events.
+    return list(dict.fromkeys(errors))
+
+
+def _extract_no_op_details(
+    audit_events: list[dict[str, Any]],
+) -> tuple[str | None, str | None]:
+    """Return the latest persisted no-op candidate explanation, if present."""
+
+    for event in reversed(audit_events):
+        metadata = event.get("metadata") or {}
+        reason = metadata.get("no_op_reason")
+        message = metadata.get("no_op_message")
+        if reason or message:
+            return (
+                str(reason)[:200] if reason else None,
+                str(message)[:1000] if message else None,
+            )
+    return None, None
 
 
 @router.post("", response_model=WorkflowResponse, status_code=202)
@@ -213,8 +273,13 @@ def get_workflow(
     try:
         run = persistence.get_run(workflow_id)
         artifacts = {item["type"]: item["payload"] for item in run["artifacts"]}
+        audit_events = run.get("audit_events") or []
+        no_op_reason, no_op_message = _extract_no_op_details(audit_events)
+
         return {
             **run,
+            "no_op_reason": no_op_reason,
+            "no_op_message": no_op_message,
             "issue": artifacts.get("issue"),
             "analysis": artifacts.get("analysis"),
             "relevant_files": artifacts.get("relevant_files", []),
@@ -227,7 +292,7 @@ def get_workflow(
             "publication": artifacts.get("publication"),
             "human_decision": run.get("human_decision"),
             "celery_task_status": _celery_task_status(run.get("celery_task_id")),
-            "errors": [],
+            "errors": _extract_workflow_errors(audit_events),
         }
     except PersistenceError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

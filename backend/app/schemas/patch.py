@@ -80,6 +80,7 @@ class PatchValidationResult(BaseModel):
     errors: list[str] = Field(default_factory=list)
     issues: list[ValidationIssue] = Field(default_factory=list)
     validated_paths: list[str] = Field(default_factory=list)
+    passed_checks: list[str] = Field(default_factory=list)
     patch_hash: str | None = None
 
 

@@ -1,14 +1,17 @@
 """Fail-closed validation and canonical hashing for patch proposals."""
 
 from __future__ import annotations
+import logging
+
 
 import ast
 import hashlib
-import json
 import hmac
+import json
 import re
 import stat
 from pathlib import Path, PurePosixPath
+from collections.abc import Iterable
 
 from app.config import Settings, get_settings
 from app.schemas.patch import (
@@ -17,8 +20,13 @@ from app.schemas.patch import (
     ValidationIssue,
 )
 
+logger = logging.getLogger(__name__)
+
+
+# These names/directories remain protected regardless of retrieval evidence.
 PROTECTED_NAMES = {"conftest.py", "pyproject.py", "setup.py"}
-PROTECTED_DIRECTORIES = {"tests", "test", ".git", ".venv", "venv"}
+ALWAYS_PROTECTED_DIRECTORIES = {".git", ".venv", "venv"}
+TEST_DIRECTORIES = {"tests", "test"}
 DRIVE_PATH = re.compile(r"^[A-Za-z]:")
 
 
@@ -41,8 +49,14 @@ def validate_patch(
     *,
     settings: Settings | None = None,
     expected_hash: str | None = None,
+    allowed_test_paths: Iterable[str] | None = None,
 ) -> PatchValidationResult:
     """Validate a proposal without writing source files; fail closed on errors.
+
+    Test files are modifiable only when their exact canonical path appears in
+    ``allowed_test_paths``. The workflow supplies this set from the intersection
+    of analyst-identified paths and files actually retrieved from the repository.
+    This does not bypass source-content, path, symlink, size, or hash checks.
 
     expected_hash binds validation to an earlier approved proposal and detects
     mutation between review, diff generation, sandboxing, and publication.
@@ -52,6 +66,11 @@ def validate_patch(
     paths: list[str] = []
     seen: set[str] = set()
     total_bytes = 0
+    authorized_tests = {
+        path.replace("\\", "/")
+        for path in (allowed_test_paths or [])
+        if isinstance(path, str)
+    }
 
     def add(code: str, message: str, path: str | None = None) -> None:
         issues.append(ValidationIssue(code=code, message=message, path=path))
@@ -76,7 +95,11 @@ def validate_patch(
         add("TOO_MANY_FILES", "proposal exceeds maximum file count")
 
     for change in proposal.changes:
-        normalized = _validate_path(change.path, add)
+        normalized = _validate_path(
+            change.path,
+            add,
+            allowed_test_paths=authorized_tests,
+        )
         if normalized is None:
             continue
         if normalized in seen:
@@ -183,8 +206,24 @@ def validate_patch(
 
         # This product modifies Python source only. Parsing does not execute it.
         try:
-            ast.parse(change.updated_content, filename=normalized, type_comments=True)
+            ast.parse(
+                change.updated_content,
+                filename=normalized,
+                type_comments=True,
+            )
         except (SyntaxError, ValueError, TypeError, RecursionError) as exc:
+            logger.exception(
+                "Patch Python syntax validation failed: path=%s, error=%s",
+                normalized,
+                exc,
+            )
+
+            logger.error(
+                "Generated source preview for %s:\n%s",
+                normalized,
+                "\n".join(change.updated_content.splitlines()[:20]),
+            )
+
             add(
                 "PYTHON_SYNTAX_ERROR",
                 f"updated Python source is invalid: {exc}",
@@ -194,11 +233,26 @@ def validate_patch(
     if total_bytes > settings.max_patch_bytes:
         add("PATCH_TOO_LARGE", "proposal exceeds maximum byte count")
 
+    passed_checks = []
+    if not issues:
+        passed_checks = [
+            "Repository root exists and resolves to an accessible directory.",
+            "The proposal contains at least one change and stays within the configured file-count limit.",
+            "Every target is a unique, repository-relative Python path with no traversal or symlink components.",
+            "Every resolved target remains inside the repository boundary.",
+            "Create/modify operations match the target's current state; modified-file original content matches the repository exactly.",
+            "Updated source content is valid UTF-8 and parses successfully with Python's AST parser.",
+            "Per-file and total patch byte limits are satisfied.",
+        ]
+        if expected_hash is not None:
+            passed_checks.append("The canonical proposal hash matches the expected hash.")
+
     return PatchValidationResult(
         valid=not issues,
         errors=[issue.message for issue in issues],
         issues=issues,
         validated_paths=paths if not issues else [],
+        passed_checks=passed_checks,
         patch_hash=current_hash if not issues else None,
     )
 
@@ -215,8 +269,6 @@ def _contains_symlink(root: Path, target: Path) -> bool:
         try:
             mode = current.lstat().st_mode
         except FileNotFoundError:
-            # Once a component is missing, later components cannot exist
-            # through the ordinary path; target.resolve is checked separately.
             break
         except OSError:
             return True
@@ -225,7 +277,12 @@ def _contains_symlink(root: Path, target: Path) -> bool:
     return False
 
 
-def _validate_path(path: str, add) -> str | None:
+def _validate_path(
+    path: str,
+    add,
+    *,
+    allowed_test_paths: set[str] | None = None,
+) -> str | None:
     if (
         not isinstance(path, str)
         or not path
@@ -236,11 +293,13 @@ def _validate_path(path: str, add) -> str | None:
     ):
         add("INVALID_PATH", f"invalid repository-relative path: {path!r}")
         return None
+
     raw_parts = path.split("/")
     if any(part in {"", ".", ".."} for part in raw_parts):
         code = "PATH_TRAVERSAL" if ".." in raw_parts else "INVALID_PATH"
         add(code, f"invalid repository-relative path: {path!r}")
         return None
+
     pure = PurePosixPath(path)
     if pure.is_absolute() or pure.suffix.lower() != ".py":
         add(
@@ -248,16 +307,26 @@ def _validate_path(path: str, add) -> str | None:
             f"only repository-relative Python paths are allowed: {path!r}",
         )
         return None
-    if (
-        any(part.casefold() in PROTECTED_DIRECTORIES for part in pure.parts)
-        or pure.name.casefold() in PROTECTED_NAMES
-        or pure.name.casefold().startswith("test_")
-        or pure.name.casefold().endswith("_test.py")
-    ):
-        add("PROTECTED_PATH", f"protected path: {path}", path)
-        return None
+
     normalized = pure.as_posix()
     if normalized != path:
         add("INVALID_PATH", f"path is not canonical: {path!r}")
         return None
+
+    if (
+        any(part.casefold() in ALWAYS_PROTECTED_DIRECTORIES for part in pure.parts)
+        or pure.name.casefold() in PROTECTED_NAMES
+    ):
+        add("PROTECTED_PATH", f"protected path: {path}", path)
+        return None
+
+    is_test_path = (
+        any(part.casefold() in TEST_DIRECTORIES for part in pure.parts)
+        or pure.name.casefold().startswith("test_")
+        or pure.name.casefold().endswith("_test.py")
+    )
+    if is_test_path and normalized not in (allowed_test_paths or set()):
+        add("PROTECTED_PATH", f"protected path: {path}", path)
+        return None
+
     return normalized

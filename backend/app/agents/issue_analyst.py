@@ -210,6 +210,18 @@ def _parse_analysis(text: str) -> IssueAnalysis:
     if not isinstance(payload, dict):
         raise ValueError("LLM response must be a JSON object")
 
+    # Some LLM responses use null for optional list fields. Missing fields
+    # already receive schema defaults; normalize explicit nulls the same way.
+    # Keep rejecting strings, objects, and other malformed non-list values.
+    for field in (
+        "relevant_file_paths",
+        "relevant_symbols",
+        "potential_test_scenarios",
+        "clarification_questions",
+    ):
+        if payload.get(field) is None:
+            payload[field] = []
+
     analysis = IssueAnalysis.model_validate(payload)
 
     # Clarification must be accompanied by an actionable question.

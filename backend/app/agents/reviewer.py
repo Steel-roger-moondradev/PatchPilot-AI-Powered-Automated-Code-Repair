@@ -33,7 +33,14 @@ REVIEWER_SYSTEM_PROMPT = (
     "Compare every acceptance criterion against the generated diff and relevant source context. "
     "Inspect deterministic validation results, sandbox output, and prior repair attempts. "
     "Cite concrete paths or line ranges in evidence when available. Request human review when evidence is insufficient or ambiguous. "
-    "Do not modify source files or generate patches."
+    "Do not modify source files or generate patches. Include confidence as a "
+    "number from 0.0 to 1.0 representing confidence in the stated verdict; "
+    "lower confidence when evidence is incomplete, ambiguous, or tests are narrow. "
+    "Do not present confidence as a probability of correctness. Include a concise "
+    "risks list describing material residual risks not already captured by "
+    "deterministic validation; use an empty list when none are warranted. Include "
+    "a recommendations list of actionable next steps; use an empty list when none "
+    "are warranted. Return all canonical ReviewerResult fields."
 )
 
 
@@ -182,6 +189,9 @@ def _parse_review(text: str) -> ReviewerResult:
             test_coverage_notes=[],
             evidence=[],
             summary=" ".join(notes) if notes else "Review completed.",
+            confidence=None,
+            risks=[],
+            recommendations=[],
         )
 
 

@@ -32,3 +32,5 @@ class PatchPilotState(TypedDict, total=False):
     repair_attempts: int
     errors: list[str]
     llm_usage: dict[str, int]
+    no_op_reason: str | None
+    no_op_message: str | None

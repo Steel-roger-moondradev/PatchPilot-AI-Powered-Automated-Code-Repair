@@ -94,5 +94,7 @@ class WorkflowResponse(BaseModel):
     diff: DiffResult | None = None
     sandbox_result: SandboxResult | None = None
     review: ReviewerResult | None = None
+    no_op_reason: str | None = None
+    no_op_message: str | None = None
     errors: list[str] = Field(default_factory=list)
     celery_task_id: str | None = None

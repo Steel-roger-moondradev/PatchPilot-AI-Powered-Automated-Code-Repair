@@ -169,10 +169,26 @@ def build_issue_workflow(
                 / state["repo"]
             )
 
+            # A test path is eligible for modification only when the analyst
+            # explicitly identified it and the explorer retrieved that exact
+            # file. The validator still verifies the on-disk original content.
+            analyst_paths = {
+                path.replace("\\", "/")
+                for path in (state.get("analysis").relevant_file_paths or [])
+                if isinstance(path, str)
+            }
+            retrieved_paths = {
+                item.get("path").replace("\\", "/")
+                for item in (state.get("relevant_files") or [])
+                if isinstance(item, dict) and isinstance(item.get("path"), str)
+            }
+            authorized_test_paths = analyst_paths & retrieved_paths
+
             validation = validate_patch(
                 repository_path,
                 proposal,
                 settings=effective_settings,
+                allowed_test_paths=authorized_test_paths,
             )
 
             if not validation.valid:
@@ -223,6 +239,16 @@ def build_issue_workflow(
             """Stop the workflow when a node reports failure."""
 
             return END if state.get("status") == WorkflowStatus.FAILED else next_node
+
+        def route_after_patch(
+            state: PatchPilotState,
+        ) -> str:
+            """Send no-op candidates to human review; validate real proposals."""
+            if state.get("status") == WorkflowStatus.FAILED:
+                return END
+            if state.get("status") == WorkflowStatus.NEEDS_HUMAN_REVIEW:
+                return "human_review"
+            return "validate_and_diff"
 
         def route_after_analysis(
             state: PatchPilotState,
@@ -455,12 +481,10 @@ def build_issue_workflow(
 
         graph.add_conditional_edges(
             "patch_node",
-            lambda state: route_failed(
-                state,
-                "validate_and_diff",
-            ),
+            route_after_patch,
             {
                 "validate_and_diff": "validate_and_diff",
+                "human_review": "human_review",
                 END: END,
             },
         )

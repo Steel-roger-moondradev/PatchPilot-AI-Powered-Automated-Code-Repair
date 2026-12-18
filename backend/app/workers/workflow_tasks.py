@@ -117,17 +117,42 @@ async def _execute(
                 )
                 stage_started = time.perf_counter()
 
+                stage_metadata: dict[str, Any] = {
+                    "stage": node_name,
+                    "status": (
+                        node_status_value
+                        if node_status_value is not None
+                        else "completed"
+                    ),
+                    "duration_ms": stage_duration_ms,
+                }
+                if stage_failed:
+                    stage_errors = update.get("errors") or []
+                    if isinstance(stage_errors, str):
+                        stage_errors = [stage_errors]
+                    if isinstance(stage_errors, list):
+                        stage_metadata["errors"] = [
+                            str(error)[:1000] for error in stage_errors[:10]
+                        ]
+                    for error_key in ("error", "reason", "error_category"):
+                        error_value = update.get(error_key)
+                        if error_value:
+                            stage_metadata[error_key] = str(error_value)[:1000]
+
+                # A no-op proposal is a distinct outcome, not a clarification
+                # failure. Persist its explanation in the existing audit table
+                # so the API and dashboard can distinguish it after execution.
+                no_op_reason = update.get("no_op_reason")
+                no_op_message = update.get("no_op_message")
+                if no_op_reason:
+                    stage_metadata["no_op_reason"] = str(no_op_reason)[:200]
+                if no_op_message:
+                    stage_metadata["no_op_message"] = str(no_op_message)[:1000]
+
                 persistence.append_audit_event(
                     workflow_id,
                     "stage_failed" if stage_failed else "stage_completed",
-                    {
-                        "stage": node_name,
-                        "status": (
-                            node_status_value
-                            if node_status_value is not None
-                            else "completed"
-                        ),
-                    },
+                    stage_metadata,
                 )
 
                 usage = update.get("llm_usage")
@@ -306,7 +331,9 @@ def execute_workflow(
             )
             raise
 
-        except Exception:
+        except Exception as exc:
+            # Persist the exception class, not the raw exception text or traceback.
+            # This gives the dashboard a useful category without leaking secrets.
             persistence.mark_failed(
                 workflow_id,
                 "worker_execution_error",

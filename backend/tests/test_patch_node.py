@@ -303,3 +303,27 @@ async def test_malformed_llm_json_fails_without_proposal():
     assert result["status"] == WorkflowStatus.FAILED
     assert result.get("proposal") is None
     assert "patch_generation_failed" in result["errors"][0]
+
+
+def test_top_level_change_list_is_normalized_and_source_checked():
+    changes = [make_change("src/main.py", "modify", "untrusted", "updated\\n")]
+    proposal = _parse_proposal(
+        json.dumps(changes),
+        [{"path": "src/main.py", "content": "trusted\\n"}],
+    )
+
+    assert proposal.summary == "Apply the proposed source changes"
+    assert proposal.changes[0].original_content == "trusted\\n"
+    assert proposal.changes[0].updated_content == "updated\\n"
+
+
+def test_top_level_change_list_still_rejects_unretrieved_paths():
+    changes = [make_change("src/missing.py", "modify", "old", "new")]
+
+    with pytest.raises(ValueError, match="not present in retrieved source"):
+        _parse_proposal(json.dumps(changes), [])
+
+
+def test_empty_top_level_change_list_returns_clear_no_change_error():
+    with pytest.raises(ValueError, match="model proposed no changes"):
+        _parse_proposal("[]", [{"path": "src/main.py", "content": "value = 1\\n"}])

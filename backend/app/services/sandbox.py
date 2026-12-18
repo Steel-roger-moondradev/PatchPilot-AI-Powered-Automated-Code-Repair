@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import ast
 import os
+import re
 import shutil
 import subprocess
 import threading
 import time
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import uuid4
 
 from app.config import Settings, get_settings
 from app.schemas.patch import PatchProposal
-from app.schemas.sandbox import SandboxResult
+from app.schemas.sandbox import SandboxResult, SandboxTestResult
 from app.tools.patch_validator import validate_patch
 
 MAX_OUTPUT_CHARS = 12_000
@@ -245,6 +246,7 @@ class SandboxService:
                 generated_tests_executed=generated_test_count > 0,
             )
         passed = completed.returncode == 0
+        test_report = _parse_pytest_report(stdout, stderr)
         return self._result(
             started,
             status="passed" if passed else "failed",
@@ -256,6 +258,7 @@ class SandboxService:
             error=None if passed else "sandbox tests failed",
             generated_test_count=generated_test_count,
             generated_tests_executed=generated_test_count > 0,
+            **test_report,
         )
 
     @staticmethod
@@ -363,7 +366,7 @@ class SandboxService:
             SANDBOX_IMAGE,
             "-m",
             "pytest",
-            "-q",
+            "-v",
             "-p",
             "no:cacheprovider",
             *self._generated_test_arguments(resolved),
@@ -496,6 +499,11 @@ class SandboxService:
         error: str | None = None,
         generated_test_count: int = 0,
         generated_tests_executed: bool = False,
+        test_passed_count: int = 0,
+        test_failed_count: int = 0,
+        test_skipped_count: int = 0,
+        test_error_count: int = 0,
+        test_results: list[SandboxTestResult] | None = None,
     ) -> SandboxResult:
         return SandboxResult(
             status=status,
@@ -509,6 +517,11 @@ class SandboxService:
             error=error,
             generated_test_count=generated_test_count,
             generated_tests_executed=generated_tests_executed,
+            test_passed_count=test_passed_count,
+            test_failed_count=test_failed_count,
+            test_skipped_count=test_skipped_count,
+            test_error_count=test_error_count,
+            test_results=test_results or [],
         )
 
 
@@ -525,6 +538,68 @@ def _truncate(output: str) -> str:
         return output
     return output[:MAX_OUTPUT_CHARS] + "\n...[output truncated]..."
 
+
+
+_PYTEST_CASE_RE = re.compile(
+    r"^(?P<node>.+?)\s+(?P<status>PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS)(?:\s+\[.*\])?$",
+    re.IGNORECASE,
+)
+_PYTEST_COUNT_RE = re.compile(
+    r"(?P<count>\d+)\s+(?P<status>passed|failed|skipped|errors?|xfailed|xpassed)",
+    re.IGNORECASE,
+)
+
+
+def _parse_pytest_report(stdout: str, stderr: str) -> dict[str, Any]:
+    """Extract bounded individual test outcomes and summary counts from pytest."""
+    output = f"{stdout or ''}\n{stderr or ''}"
+    cases: list[SandboxTestResult] = []
+    for line in output.splitlines():
+        match = _PYTEST_CASE_RE.match(line.strip())
+        if not match:
+            continue
+        status = match.group("status").lower()
+        cases.append(
+            SandboxTestResult(
+                node_id=match.group("node").strip()[:500],
+                status=status,
+            )
+        )
+        if len(cases) >= 250:
+            break
+
+    counts = {
+        "test_passed_count": 0,
+        "test_failed_count": 0,
+        "test_skipped_count": 0,
+        "test_error_count": 0,
+    }
+    for match in _PYTEST_COUNT_RE.finditer(output):
+        status = match.group("status").lower()
+        key = {
+            "passed": "test_passed_count",
+            "failed": "test_failed_count",
+            "skipped": "test_skipped_count",
+            "error": "test_error_count",
+            "errors": "test_error_count",
+            "xfailed": "test_skipped_count",
+            "xpassed": "test_passed_count",
+        }[status]
+        counts[key] = int(match.group("count"))
+
+    if not any(counts.values()) and cases:
+        for case in cases:
+            key = {
+                "passed": "test_passed_count",
+                "failed": "test_failed_count",
+                "skipped": "test_skipped_count",
+                "error": "test_error_count",
+                "xfailed": "test_skipped_count",
+                "xpassed": "test_passed_count",
+            }[case.status]
+            counts[key] += 1
+
+    return {**counts, "test_results": cases}
 
 def _summary(exit_code: int, stdout: str, stderr: str) -> str:
     output = (stdout or stderr).strip().splitlines()

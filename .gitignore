@@ -49,3 +49,8 @@ frontend/vite.config.d.ts
 # Operating system files
 .DS_Store
 Thumbs.db
+# ChromaDB generated vector database
+data/chroma/
+
+# Generated archives
+*.zip

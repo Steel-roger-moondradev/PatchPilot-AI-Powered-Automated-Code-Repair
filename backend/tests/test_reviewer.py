@@ -175,3 +175,28 @@ async def test_reviewer_fails_closed_when_validation_and_diff_hashes_differ():
     result = await reviewer_node(state, FakeLLM(payload("approved")))
     assert result["status"] == WorkflowStatus.FAILED
     assert "patch_hash_mismatch" in result["errors"][0]
+
+
+
+def test_reviewer_confidence_and_recommendations_are_bounded():
+    review = ReviewerResult(
+        verdict="needs_human_review",
+        correctness_concerns=[],
+        security_concerns=[],
+        maintainability_notes=[],
+        test_coverage_notes=[],
+        evidence=["No integration test evidence"],
+        summary="Evidence is incomplete.",
+        confidence=0.62,
+        risks=["The integration boundary is not exercised."],
+        recommendations=["Add a focused regression test."],
+    )
+    assert review.confidence == 0.62
+    assert review.risks == ["The integration boundary is not exercised."]
+    assert review.recommendations == ["Add a focused regression test."]
+
+
+def test_legacy_review_schema_keeps_confidence_explicitly_unavailable():
+    review = ReviewerResult.model_validate_json(payload("approved"))
+    assert review.confidence is None
+    assert review.recommendations == []

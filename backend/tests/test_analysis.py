@@ -286,3 +286,32 @@ async def test_repository_explorer_candidate_limit_does_not_replace_file_limit(
     retrieved_paths = {item["path"] for item in result["relevant_files"]}
     assert retrieved_paths == {"a.py", "b.py"}
     assert len(result["relevant_files"]) <= 4
+
+
+@pytest.mark.asyncio
+async def test_issue_analysis_normalizes_explicit_null_list_fields() -> None:
+    payload = analysis_json()[:-1] + ',"relevant_file_paths":null,"relevant_symbols":null,' \
+        '"potential_test_scenarios":null,"clarification_questions":null}'
+    llm = FakeLLM(payload)
+    state = initial_state(owner="octo", repo="repo", issue_number=42, workflow_id="wf")
+    state["issue"] = issue()
+
+    result = await issue_analyst_node(state, llm)
+
+    assert result["analysis"].relevant_file_paths == []
+    assert result["analysis"].relevant_symbols == []
+    assert result["analysis"].potential_test_scenarios == []
+    assert result["analysis"].clarification_questions == []
+
+
+@pytest.mark.asyncio
+async def test_issue_analysis_still_rejects_invalid_non_list_fields() -> None:
+    payload = analysis_json()[:-1] + ',"relevant_file_paths":"src/main.py"}'
+    llm = FakeLLM(payload)
+    state = initial_state(owner="octo", repo="repo", issue_number=42, workflow_id="wf")
+    state["issue"] = issue()
+
+    result = await issue_analyst_node(state, llm)
+
+    assert result["status"] == "failed"
+    assert result["errors"][0].startswith("analysis_failed:")

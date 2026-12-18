@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from pathlib import Path
+import re
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from app.agents.retrieval import (
@@ -100,6 +101,43 @@ async def repository_explorer_node(
         workflow_id=workflow_id,
     )
 
+    # Explicit analyst paths are stronger retrieval hints than filename-only
+    # search queries. Read them directly through the validated repository tool.
+    # The tool remains responsible for repository-boundary and file checks.
+    explicit_files = _retrieve_explicit_files(
+        relevant_file_paths=analysis.relevant_file_paths,
+        repository_path=repository_path,
+        tool_registry=tool_registry,
+        workflow_id=workflow_id,
+        max_files=max_files,
+        max_context_chars=settings.max_context_chars,
+    )
+
+    # Explicit analyst paths are authoritative. When the analyst identifies
+    # test files, keep those exact tests and retain ranked production files as
+    # supporting context, but do not flood the patch prompt with unrelated tests.
+    explicit_test_paths = {
+        _normalized_path(item.get("path"))
+        for item in explicit_files
+        if _is_test_path(item.get("path"))
+    }
+    if explicit_test_paths:
+        relevant_files = [
+            item
+            for item in relevant_files
+            if not _is_test_path(item.get("path"))
+            or _normalized_path(item.get("path")) in explicit_test_paths
+        ]
+
+    # Explicit paths take priority; ranked implementation files remain useful
+    # supporting evidence and are still subject to the global retrieval limits.
+    relevant_files = _merge_retrieved_files(
+        explicit_files,
+        relevant_files,
+        max_files=max_files,
+        max_context_chars=settings.max_context_chars,
+    )
+
     # Compatibility fallback when indexed retrieval is unavailable.
     if not relevant_files:
         relevant_files = _retrieve_legacy_files(
@@ -118,6 +156,143 @@ async def repository_explorer_node(
         "relevant_files": relevant_files,
         "status": state.get("status", WorkflowStatus.RUNNING),
     }
+
+
+
+def _normalized_path(path: Any) -> str:
+    """Return a stable repository-relative path key."""
+    if not isinstance(path, str):
+        return ""
+    return path.replace("\\\\", "/").casefold()
+
+
+def _is_test_path(path: Any) -> bool:
+    """Identify conventional Python test paths without inspecting file content."""
+    if not isinstance(path, str):
+        return False
+    pure = PurePosixPath(path.replace("\\\\", "/"))
+    return (
+        "test" in pure.parts
+        or pure.name.startswith("test_")
+        or pure.name.endswith("_test.py")
+    )
+
+
+def _is_safe_explicit_python_path(path: str) -> bool:
+    """Accept only canonical repository-relative Python paths."""
+    if (
+        not isinstance(path, str)
+        or not path.strip()
+        or "\x00" in path
+        or "\\" in path
+        or path.startswith("/")
+        or re.match(r"^[A-Za-z]:", path)
+    ):
+        return False
+
+    pure = PurePosixPath(path)
+    if pure.is_absolute() or pure.suffix.lower() != ".py":
+        return False
+    if any(part in {"", ".", ".."} for part in path.split("/")):
+        return False
+    return pure.as_posix() == path
+
+
+def _retrieve_explicit_files(
+    *,
+    relevant_file_paths: list[str],
+    repository_path: Path,
+    tool_registry: ToolRegistry,
+    workflow_id: str,
+    max_files: int,
+    max_context_chars: int,
+) -> list[dict[str, Any]]:
+    """Read exact files named by the analyst using the repository tool."""
+    if max_files <= 0:
+        return []
+
+    retrieved: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    total_chars = 0
+
+    for relative_path in relevant_file_paths or []:
+        if not _is_safe_explicit_python_path(relative_path):
+            continue
+
+        normalized = relative_path.casefold()
+        if normalized in seen:
+            continue
+        seen.add(normalized)
+
+        result = tool_registry.execute(
+            "read_repository_file",
+            {
+                "repository_path": repository_path,
+                "relative_path": relative_path,
+            },
+            workflow_id=workflow_id,
+        )
+        if not result.ok or not isinstance(result.result, dict):
+            continue
+
+        file_result = result.result
+        content = file_result.get("content")
+        path = file_result.get("path")
+
+        if not isinstance(content, str) or not isinstance(path, str):
+            continue
+        if not _is_safe_explicit_python_path(path):
+            continue
+        if total_chars + len(content) > max_context_chars:
+            continue
+
+        retrieved.append(
+            {
+                "path": path,
+                "start_line": file_result.get("start_line", 1),
+                "end_line": file_result.get("end_line", len(content.splitlines())),
+                "content": content,
+                "content_hash": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+            }
+        )
+        total_chars += len(content)
+        if len(retrieved) >= max_files:
+            break
+
+    return retrieved
+
+
+def _merge_retrieved_files(
+    preferred: list[dict[str, Any]],
+    additional: list[dict[str, Any]],
+    *,
+    max_files: int,
+    max_context_chars: int,
+) -> list[dict[str, Any]]:
+    """Deduplicate retrieval results and enforce global file/context bounds."""
+    merged: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    total_chars = 0
+
+    for item in [*preferred, *additional]:
+        path = item.get("path")
+        content = item.get("content")
+        if not isinstance(path, str) or not isinstance(content, str):
+            continue
+
+        normalized = path.replace("\\", "/").casefold()
+        if normalized in seen:
+            continue
+        if len(merged) >= max_files:
+            break
+        if total_chars + len(content) > max_context_chars:
+            continue
+
+        seen.add(normalized)
+        merged.append(item)
+        total_chars += len(content)
+
+    return merged
 
 
 async def _retrieve_indexed_files(
