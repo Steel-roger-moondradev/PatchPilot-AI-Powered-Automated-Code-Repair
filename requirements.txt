@@ -16,7 +16,8 @@ groq==0.15.0
 # Database
 sqlalchemy==2.0.46
 alembic==1.14.1
-psycopg[binary]==3.2.6
+psycopg[binary]==3.2.6; python_version < "3.14"
+psycopg[binary]==3.2.10; python_version >= "3.14"
 
 # Testing
 pytest-asyncio
