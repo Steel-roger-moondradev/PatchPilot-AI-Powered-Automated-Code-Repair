@@ -1,3 +1,4 @@
+
 """One Celery task executes one complete PatchPilot LangGraph workflow."""
 
 from __future__ import annotations
@@ -331,7 +332,7 @@ def execute_workflow(
             )
             raise
 
-        except Exception as exc:
+        except Exception:
             # Persist the exception class, not the raw exception text or traceback.
             # This gives the dashboard a useful category without leaking secrets.
             persistence.mark_failed(
